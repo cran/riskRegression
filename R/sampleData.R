@@ -31,7 +31,7 @@
 ##'           intercept=0)
 ##' @return Simulated data as data.table with n rows and the following columns:
 ##' Y (binary outcome), time (non-binary outcome), event (non-binary outcome),
-##' X1-X5 (binary predictors), X6-X10 (continous predictors)
+##' X1-X5 (binary predictors), X6-X10 (continuous predictors)
 ##' @seealso lvm
 ##' @examples
 ##' set.seed(10)

@@ -11,12 +11,12 @@
 
 \item{times}{[numeric vector] time points at which the iid should be output.}
 
-\item{simplify}{[logical] should the ouput be converted to a matrix when only one timepoint is requested. Otherwise will always return a list.}
+\item{simplify}{[logical] should the output be converted to a matrix when only one timepoint is requested. Otherwise will always return a list.}
 
 \item{store}{[vector] when evaluating the iid, should prediction be only computed for unique covariate sets and mapped back to the original dataset (\code{data="minimal"}). Otherwise use \code{data="full"}.}
 
 \item{...}{Not used.}
 }
 \description{
-Compute the decomposition in iid elements of the ML estimor of IPCW logistic regressions.
+Compute the decomposition in iid elements of the ML estimator of IPCW logistic regressions.
 }

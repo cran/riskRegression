@@ -3,9 +3,9 @@
 ## author: Thomas Alexander Gerds
 ## created: Feb 23 2017 (11:07)
 ## Version:
-## last-updated: Mar  5 2025 (07:06) 
+## last-updated: dec  3 2026 (10:46) 
 ##           By: Thomas Alexander Gerds
-##     Update #: 77
+##     Update #: 81
 #----------------------------------------------------------------------
 ##
 ### Commentary:
@@ -79,7 +79,7 @@ plotBrier <- function(x,
                      {stop("argument 'which' has to be either 'score' for Brier, 'ipa' for IPA, or 'contrasts' for differences in Brier.")})
     if (length(pframe$times)<2) stop(paste("Need at least two time points for plotting time-dependent Brier. Object has only ",length(pframe$times),"times"))
     if (!missing(models)) {
-        if (any(!(models %in% unique(pframe$models))))
+        if (any(!(models %in% unique(pframe$model))))
             stop(paste0("Fitted object does not contain models named: ",paste0(models,collapse = ", "),
                         "\nAvailable models are named: ",paste0(unique(pframe$models),collapse = ", ")))
         pframe <- pframe[model %in% models]

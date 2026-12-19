@@ -40,10 +40,10 @@ crossvalPerf.loob.AUC <- function(times,
                                   cause) {
     bfold <- fold <- AUC <- riskRegression_event <- model <- b <- risk <- casecontrol <- IF.AUC <- IF.AUC0 <- se <- IF.AUC.conservative <- se.conservative <- lower <- upper <- NF <- reference  <-  riskRegression_event <- riskRegression_time <- riskRegression_status0 <- riskRegression_status <- riskRegression_ID <- .I <- NULL
     setkeyv(DT.B,c(byvars,"riskRegression_ID"))
-    if (cens.type == "rightCensored"){
-        Response <- DT.B[,c(response.names,"riskRegression_ID","WTi","Wt"),with = FALSE][DT.B[,.I[1],by = "riskRegression_ID"]$V1]
-    }else{
-        Response <- DT.B[,c(response.names,"riskRegression_ID"),with = FALSE][DT.B[,.I[1],by = "riskRegression_ID"]$V1]}
+    response.rows <- DT.B[,.I[1L],by="riskRegression_ID"]$V1
+    response.cols <- c(response.names,"riskRegression_ID",
+                       if (cens.type == "rightCensored") "WTi")
+    Response <- DT.B[response.rows,response.cols,with=FALSE]
     setkey(Response,riskRegression_ID)
     N_has_oob <- length(unique(DT.B$riskRegression_ID))
     if (N_has_oob<N) conservative <- TRUE
@@ -60,7 +60,7 @@ crossvalPerf.loob.AUC <- function(times,
     aucDT <- NULL
     # TRUE FALSE matrix indicating which ID's are out-of-bag
     split.index <- matrix(DT.B[,1:N%in%riskRegression_ID,keyby = "b"]$V1,ncol = B,byrow = FALSE)
-    cause <- as.numeric(cause)
+    cause <- if (response.type == "binary") 1 else as.numeric(cause)
     # first index for c++ function
     if (response.type%in%c("survival","competing.risks")) {
         first_hits <- sindex(Response[["riskRegression_time"]],times)-1
@@ -73,6 +73,14 @@ crossvalPerf.loob.AUC <- function(times,
             controls.index <- !cases.index
         }else{
             t <- times[s]
+            if (cens.type == "rightCensored"){
+                Wt <- if (Weights$dim > 0) {
+                    Weights$IPCW.times[Response$riskRegression_ID,s]
+                } else {
+                    rep(Weights$IPCW.times[s],nrow(Response))
+                }
+                data.table::set(Response,j="Wt",value=as.numeric(Wt))
+            }
             if (response.type == "survival"){
                 Response[,riskRegression_status0 := riskRegression_status]
             }
@@ -98,8 +106,10 @@ crossvalPerf.loob.AUC <- function(times,
             if (cens.type=="rightCensored"){
                 weights <- as.numeric(1/Response$Wt * controls.index1  + 1/Response$WTi * (cases.index | controls.index2))
             }else{ ## uncensored
-                weights <- rep(1,N)
+                weights <- rep(1,N_has_oob)
             }
+            full.weights <- numeric(N)
+            full.weights[Response$riskRegression_ID] <- weights
             w.cases <- weights[cases.index]
             w.controls <- weights[controls.index]
             n.cases <- sum(cases.index)
@@ -137,7 +147,7 @@ crossvalPerf.loob.AUC <- function(times,
                                       riskRegression_ID.controls,
                                       risk.mat,
                                       split.index,
-                                      weights)
+                                      full.weights)
                     ic0Case <- res[["ic0Case"]]
                     ic0Control <- res[["ic0Control"]]
                     oob_warning <- res[["warn"]]
@@ -174,7 +184,7 @@ crossvalPerf.loob.AUC <- function(times,
                                                                               IFcalculationList = IFcalculationList,
                                                                               MC = Weights$IC, 
                                                                               cens.model = cens.model, 
-                                                                              Wt = Weights$IPCW.times[s], 
+                                                                              Wt = Response$Wt,
                                                                               auc = aucLPO, 
                                                                               nth.times = s)
                         }

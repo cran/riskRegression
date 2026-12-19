@@ -34,7 +34,7 @@ AUC.survival <- function(DT,
     riskRegression_ID=model=times=risk=Cases=riskRegression_time=riskRegression_status=Controls=TPR=FPR=WTi=Wt=ipcwControls=ipcwCases=IF.AUC=lower=se=upper=AUC=nth.times=NULL
     output = NULL
     cause <- 1
-    aucDT <- DT[model != "Null model"]
+    aucDT <- DT[model != "Null model",c("model","times","riskRegression_ID","risk","riskRegression_time","riskRegression_status","WTi","Wt"),with=FALSE]
     ## remove null model comparisons
     dolist <- dolist[sapply(dolist,function(do){match("0",do,nomatch=0L)})==0]
     ## assign Weights before ordering

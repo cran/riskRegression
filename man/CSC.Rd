@@ -93,7 +93,7 @@ library(glmnet)
 # lasso
 fit1b <- CSC(list(Hist(time,status)~sex+age,Hist(time,status)~invasion+epicel+log(thick)),
             data=Melanoma,fitter="glmnet")
-# rigde regression
+# ridge regression
 fit1c <- CSC(list(Hist(time,status)~sex+age,Hist(time,status)~invasion+epicel+log(thick)),
             data=Melanoma,fitter="glmnet")
 print(fit1b)

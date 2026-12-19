@@ -22,7 +22,7 @@ riskLevelPlot(
 
 \item{horizon}{time point}
 
-\item{cause}{cause of interst}
+\item{cause}{cause of interest}
 
 \item{...}{passed to lattice::levelplot}
 }

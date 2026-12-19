@@ -11,7 +11,7 @@
 
 \item{times}{[numeric vector] time points at which the estimates should be output.}
 
-\item{simplify}{[logical] should the ouput be converted to a vector when only one timepoint is requested. Otherwise will always return a matrix.}
+\item{simplify}{[logical] should the output be converted to a vector when only one timepoint is requested. Otherwise will always return a matrix.}
 
 \item{...}{Not used.}
 }

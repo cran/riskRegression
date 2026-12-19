@@ -26,7 +26,7 @@ Can be \code{"survival"} or \code{"cumhazard"}.}
 \item{n.sim}{[integer, >0] the number of simulations used to compute the quantiles for the confidence bands.}
 
 \item{cumhazard.transform}{[character] the transformation used to improve coverage
-of the confidence intervals for the cumlative hazard in small samples.
+of the confidence intervals for the cumulative hazard in small samples.
 Can be \code{"none"}, \code{"log"}.}
 
 \item{survival.transform}{[character] the transformation used to improve coverage

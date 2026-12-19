@@ -27,10 +27,15 @@ getResponse <- function(formula,cause,data,vars){
                         }
                     }
                 }
+                if (length(cause) != 1L || is.na(cause) || !cause %in% rlevs){
+                    stop("Requested cause: ", paste(cause, collapse=","),
+                         ". Available causes: ", paste(rlevs, collapse=","))
+                }
+                ## Keep the original labels in metadata; calculations use 0/1.
                 ## coercing to 0/1 variable
                 response <- data.table(riskRegression_event=as.numeric(response==cause))
-                data.table::setattr(response,"states",c("0","1"))
-                data.table::setattr(response,"event","1")
+                data.table::setattr(response,"states",sort(as.character(rlevs)))
+                data.table::setattr(response,"event",as.character(cause))
                 data.table::setattr(response,"model","binary")
             }
             else{

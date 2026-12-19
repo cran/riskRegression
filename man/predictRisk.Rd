@@ -42,6 +42,7 @@
 \alias{predictRisk.GLMnet}
 \alias{predictRisk.singleEventCB}
 \alias{predictRisk.wglm}
+\alias{predictRisk.IPWbox}
 \alias{predictRisk.CoxConfidential}
 \title{Extrating predicting risks from regression models}
 \usage{
@@ -186,6 +187,16 @@ predictRisk(object, newdata, ...)
   ...
 )
 
+\method{predictRisk}{IPWbox}(
+  object,
+  newdata,
+  times = NULL,
+  cause,
+  iid = FALSE,
+  average.iid = FALSE,
+  ...
+)
+
 \method{predictRisk}{CoxConfidential}(object, newdata, ...)
 }
 \arguments{
@@ -209,7 +220,7 @@ which the cumulative incidences event probabilities are computed.}
 \item{product.limit}{If \code{TRUE} the survival is computed using the product limit estimator.
 Otherwise the exponential approximation is used (i.e. exp(-cumulative hazard)).}
 
-\item{diag}{when \code{FALSE} the hazard/cumlative hazard/survival for all observations at all times is computed,
+\item{diag}{when \code{FALSE} the hazard/cumulative hazard/survival for all observations at all times is computed,
 otherwise it is only computed for the i-th observation at the i-th time.}
 
 \item{truncate}{If \code{TRUE} truncates the predicted risks to be in the range [0, 1]. For now only implemented for the Cause Specific Cox model.}

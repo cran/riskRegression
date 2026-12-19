@@ -1,5 +1,9 @@
-getNullModel <- function(formula,data,response.type){
+getNullModel <- function(formula,data,response.type,cause=NULL){
     nullform <- stats::reformulate("1",response=formula[[2]])
+    if (response.type == "binary" && !is.null(cause)){
+        nullform[[2L]] <- substitute(I(outcome == event),
+                                    list(outcome=formula[[2L]], event=cause))
+    }
     nullfit <- switch(response.type,
                       "binary"={
                           list("Null model"=stats::glm(nullform,data,family="binomial"))

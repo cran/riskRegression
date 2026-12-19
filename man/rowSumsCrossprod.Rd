@@ -9,7 +9,7 @@ rowSumsCrossprod(X, Y, transposeY)
 \arguments{
 \item{X}{A matrix with dimensions n*k. Hence the result of \code{rowSums(X)} has length n.}
 
-\item{Y}{A matrix with dimenions n*m. Can be a matrix with dimension m*n but then \code{transposeY} should be \code{TRUE}.}
+\item{Y}{A matrix with dimensions n*m. Can be a matrix with dimension m*n but then \code{transposeY} should be \code{TRUE}.}
 
 \item{transposeY}{Logical. If \code{TRUE} transpose Y before matrix multiplication.}
 }

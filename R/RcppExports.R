@@ -119,7 +119,7 @@ rowCumSum <- function(x) {
 #'
 #' @description Fast computation of crossprod(rowSums(X),Y)
 #' @param X A matrix with dimensions n*k. Hence the result of \code{rowSums(X)} has length n.
-#' @param Y A matrix with dimenions n*m. Can be a matrix with dimension m*n but then \code{transposeY} should be \code{TRUE}.
+#' @param Y A matrix with dimensions n*m. Can be a matrix with dimension m*n but then \code{transposeY} should be \code{TRUE}.
 #' @param transposeY Logical. If \code{TRUE} transpose Y before matrix multiplication.
 #' @return A vector of length m.
 #' @author Thomas Alexander Gerds <tag@@biostat.ku.dk>

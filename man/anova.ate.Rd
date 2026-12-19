@@ -23,7 +23,7 @@
 \item{allContrast}{[matrix] contrast for which the risks should be compared.
 Matrix with two rows, the first being the sequence of reference treatments and the second the sequence of alternative treatments.}
 
-\item{type}{[character vector] the functionnal used to compare the risks: \code{"diffRisk"} or \code{"ratioRisk"}.}
+\item{type}{[character vector] the functional used to compare the risks: \code{"diffRisk"} or \code{"ratioRisk"}.}
 
 \item{estimator}{[character] The type of estimator relative to which the comparison should be performed.}
 

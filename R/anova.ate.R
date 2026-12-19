@@ -22,7 +22,7 @@
 #' @param object A \code{ate} object, i.e. output of the \code{ate} function.
 #' @param allContrast [matrix] contrast for which the risks should be compared.
 #' Matrix with two rows, the first being the sequence of reference treatments and the second the sequence of alternative treatments. 
-#' @param type [character vector] the functionnal used to compare the risks: \code{"diffRisk"} or \code{"ratioRisk"}.
+#' @param type [character vector] the functional used to compare the risks: \code{"diffRisk"} or \code{"ratioRisk"}.
 #' @param estimator [character] The type of estimator relative to which the comparison should be performed. 
 #' @param test [character] The type of statistic used to compare the risks over times:
 #' \code{"KM"} (extremum risk), \code{"CvM"} (sum of squares of the risk), or \code{"sum"} (sum of the risks).

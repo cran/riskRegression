@@ -45,7 +45,7 @@ censoring model} \item{method}{The method for modelling the censoring
 distribution} \item{call}{The call}
 }
 \description{
-This function is used internally to contruct pseudo values by inverse of the
+This function is used internally to construct pseudo values by inverse of the
 probability of censoring weights.
 }
 \details{

@@ -23,7 +23,7 @@ competing risks response}
 \value{
 Simulated data as data.table with n rows and the following columns:
 Y (binary outcome), time (non-binary outcome), event (non-binary outcome),
-X1-X5 (binary predictors), X6-X10 (continous predictors)
+X1-X5 (binary predictors), X6-X10 (continuous predictors)
 }
 \description{
 Simulate data with binary outcome and 10 covariates.

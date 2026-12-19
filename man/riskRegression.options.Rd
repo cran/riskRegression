@@ -7,7 +7,7 @@
 riskRegression.options(...)
 }
 \arguments{
-\item{...}{for now limited to \code{method.predictRisk} and \code{mehtod.predictRiskIID}.}
+\item{...}{for now limited to \code{method.predictRisk} and \code{method.predictRiskIID}.}
 }
 \description{
 Output and set global options for the \code{riskRegression} package.

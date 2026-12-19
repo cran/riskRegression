@@ -39,7 +39,7 @@ must be one of \code{"two.sided"} (default), \code{"greater"} or \code{"less"}.}
 
 \item{ci}{[logical] should confidence intervals be computed.}
 
-\item{type}{[character] the transforamtion.
+\item{type}{[character] the transformation.
 Can be \code{"log"}, \code{"loglog"}, \code{"cloglog"}, or \code{"atanh"} (Fisher transform), or \code{"atanh2"} (modified Fisher transform for [0-1] variable).}
 
 \item{min.value}{[numeric] if not \code{NULL} and the lower bound of the confidence interval is below \code{min},
@@ -68,7 +68,7 @@ Compute confidence intervals/bands and p-values after a transformation
 The iid decomposition must have dimensions [n.obs,time,n.prediction]
 while estimate and se must have dimensions [n.prediction,time].
 
-Single step max adjustment for multiple comparisons, i.e. accounting for the correlation between the test statistics but not for the ordering of the tests, can be performed setting the arguemnt \code{method.band} to \code{"maxT-integration"} or \code{"maxT-simulation"}. The former uses numerical integration (\code{pmvnorm} and \code{qmvnorm} to perform the adjustment while the latter using simulation. Both assume that the test statistics are jointly normally distributed.
+Single step max adjustment for multiple comparisons, i.e. accounting for the correlation between the test statistics but not for the ordering of the tests, can be performed setting the argument \code{method.band} to \code{"maxT-integration"} or \code{"maxT-simulation"}. The former uses numerical integration (\code{pmvnorm} and \code{qmvnorm} to perform the adjustment while the latter using simulation. Both assume that the test statistics are jointly normally distributed.
 }
 \examples{
 set.seed(10)

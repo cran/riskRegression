@@ -14,7 +14,7 @@
 #----------------------------------------------------------------------
 ## 
 ### Code:
-# breaks are used to approximate the ROC curve and AUC
+# breaks control only the ROC plotting grid; AUC uses all observed thresholds
 # cutpoints are used to estimate Sens, Spec, PPV, NPV
 AUC.binary <- function(DT,
                        breaks=NULL,
@@ -31,10 +31,11 @@ AUC.binary <- function(DT,
                        ROC,
                        cutpoints,
                        ...){
-    prob_predicted_positive = prob_predicted_negative = PPV=NPV=count_predicted_positive=count_predicted_negative=model=risk=riskRegression_event=FPR=TPR=riskRegression_ID=NULL
+    AUC=se=lower=upper=prob_predicted_positive = prob_predicted_negative = PPV=NPV=count_predicted_positive=count_predicted_negative=model=risk=riskRegression_event=FPR=TPR=riskRegression_ID=NULL
     auRoc.numeric <- function(X,D,breaks,ROC){
         ## need to reverse when high X is concordant with {response=1}
-        if (is.null(breaks)) breaks <- rev(sort(unique(X))) 
+        if (is.null(breaks)) breaks <- sort(unique(X), decreasing=TRUE)
+        else breaks <- sort(unique(breaks), decreasing=TRUE)
         TPR <- c(prodlim::sindex(jump.times=X[D==1],
                                  eval.times=breaks,
                                  comp="greater",
@@ -57,25 +58,22 @@ AUC.binary <- function(DT,
         else
             0.5 * sum(diff(c(0,FPR,0,1)) * (c(TPR,0,1) + c(0,TPR,0)))
     }
-    aucDT <- DT[model != "Null model"]
+    aucDT <- DT[model != "Null model",c("model","riskRegression_ID","risk","riskRegression_event"),with=FALSE]
     data.table::setkey(aucDT,model,riskRegression_ID)
     if (is.factor(DT[["risk"]])){
-        score <- aucDT[,auRoc.factor(risk,
-                                     riskRegression_event,
-                                     ROC=ROC),by=list(model)]
-    } else{
-        score <- aucDT[,auRoc.numeric(X = risk,
-                                      D = riskRegression_event,
-                                      breaks=breaks,
-                                      ROC=ROC),by=list(model)]
-    }
-    if (ROC==FALSE){
-        setnames(score,"V1","AUC")
-        output <- list(score=score)
+        score <- aucDT[,list(AUC=auRoc.factor(risk, riskRegression_event, ROC=FALSE)),by=model]
     } else {
-        AUC <- score[,list(AUC=0.5 * sum(diff(c(0,FPR,0,1)) * (c(TPR,0,1) + c(0,TPR,0)))),by=list(model)]
-        ROC <- score
-        output <- list(score=AUC,ROC=ROC)
+        score <- aucDT[,list(AUC=auRoc.numeric(risk, riskRegression_event,
+                                              breaks=NULL, ROC=FALSE)),by=model]
+    }
+    output <- list(score=score)
+    if (ROC){
+        if (is.factor(DT[["risk"]])){
+            output$ROC <- aucDT[,auRoc.factor(risk, riskRegression_event, ROC=TRUE),by=model]
+        } else {
+            output$ROC <- aucDT[,auRoc.numeric(risk, riskRegression_event,
+                                              breaks=breaks, ROC=TRUE),by=model]
+        }
     }
     if(!is.null(cutpoints)){
         cutpoint_results <- aucDT[,{
@@ -96,10 +94,10 @@ AUC.binary <- function(DT,
             prob_predicted_negative <- count_predicted_negative/.N
             # standard errors
             meanY <- mean(riskRegression_event)
-            se.TPR = sapply(1:length(cutpoints),function(i){sd(riskRegression_event/meanY * ((risk > cutpoints[[i]])-TPR[[i]]))/sqrt(.N)})
-            se.FPR = sapply(1:length(cutpoints),function(i){sd((1-riskRegression_event)/(1-meanY) * ((risk > cutpoints[[i]])-FPR[[i]]))/sqrt(.N)})
-            se.PPV = sapply(1:length(cutpoints),function(i){sd((risk > cutpoints[[i]])/prob_predicted_positive[[i]] * (riskRegression_event - PPV[[i]]))/sqrt(.N)})
-            se.NPV = sapply(1:length(cutpoints),function(i){sd((risk <= cutpoints[[i]])/prob_predicted_negative[[i]] * ((1-riskRegression_event) - NPV[[i]]))/sqrt(.N)})
+            se.TPR = sapply(1:length(cutpoints),function(i){sd(riskRegression_event/meanY * ((risk >= cutpoints[[i]])-TPR[[i]]))/sqrt(.N)})
+            se.FPR = sapply(1:length(cutpoints),function(i){sd((1-riskRegression_event)/(1-meanY) * ((risk >= cutpoints[[i]])-FPR[[i]]))/sqrt(.N)})
+            se.PPV = sapply(1:length(cutpoints),function(i){sd((risk >= cutpoints[[i]])/prob_predicted_positive[[i]] * (riskRegression_event - PPV[[i]]))/sqrt(.N)})
+            se.NPV = sapply(1:length(cutpoints),function(i){sd((risk < cutpoints[[i]])/prob_predicted_negative[[i]] * ((1-riskRegression_event) - NPV[[i]]))/sqrt(.N)})
             data.table(cutpoint=cutpoints,TPR,se.TPR,FPR,se.FPR,PPV,se.PPV,NPV,se.NPV)
         },by=list(model)]
         output <- c(output, list(cutpoints=cutpoint_results[]))
@@ -107,6 +105,16 @@ AUC.binary <- function(DT,
     # remove null model
     dolist <- dolist[sapply(dolist,function(do){match("Null model",do,nomatch=0L)})==0]
     # 
+    if (se.fit[[1]] == 1L && length(dolist) == 0L && !keep.vcov){
+        marginal <- aucDT[,list(se=sqrt(calculateDelongCovarianceFast(
+            matrix(risk[riskRegression_event == 1], ncol=1L),
+            matrix(risk[riskRegression_event == 0], ncol=1L))[1L,1L])),by=model]
+        output$score <- marginal[output$score, on="model"]
+        output$score[,lower:=pmax(0,AUC-qnorm(1-alpha/2)*se)]
+        output$score[,upper:=pmin(1,AUC+qnorm(1-alpha/2)*se)]
+        setcolorder(output$score,c("model","AUC","se","lower","upper"))
+        return(output)
+    }
     if (length(dolist)>0 || (se.fit[[1]]==1L)){
         ## do not want to depend on Daim as they turn marker to ensure auc > 0.5
         delongtest <-  function(risk,score,dolist,response,cause,alpha,se.fit,keep.vcov) {
@@ -134,7 +142,7 @@ AUC.binary <- function(DT,
                 setcolorder(score,c("model","AUC"))
             }
             if (length(dolist)>0){
-                ncomp <- length(dolist)
+                ncomp <- sum(lengths(dolist)-1L)
                 delta.AUC <- numeric(ncomp)
                 se <- numeric(ncomp)
                 model <- character(ncomp)
@@ -172,7 +180,7 @@ AUC.binary <- function(DT,
             }
             out
         }
-        xRisk <- data.table::dcast(aucDT[],riskRegression_ID~model,value.var="risk")[,-1,with=FALSE]
+        xRisk <- if (se.fit[[1]]) data.table::dcast(aucDT[],riskRegression_ID~model,value.var="risk")[,-1,with=FALSE] else NULL
         delong.res <- delongtest(risk=xRisk,
                                  score=output$score,
                                  dolist=dolist,

@@ -36,7 +36,7 @@ assign("options",
 ##'
 ##' @description Output and set global options for the \code{riskRegression} package.
 ##'
-##' @param ... for now limited to \code{method.predictRisk} and \code{mehtod.predictRiskIID}.
+##' @param ... for now limited to \code{method.predictRisk} and \code{method.predictRiskIID}.
 ##'
 ##' @details only used by the \code{ate} function.
 ##'

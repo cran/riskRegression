@@ -17,5 +17,5 @@
 Extract design matrix for phreg objects
 }
 \details{
-mainly a copy paste of the begining of the \code{phreg} function.
+mainly a copy paste of the beginning of the \code{phreg} function.
 }

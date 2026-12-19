@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Feb 27 2022 (09:12)
 ## Version:
-## Last-Updated: feb 13 2026 (12:40) 
+## Last-Updated: dec  3 2026 (10:33) 
 ##           By: Thomas Alexander Gerds
-##     Update #: 57
+##     Update #: 62
 #----------------------------------------------------------------------
 ##
 ### Commentary:
@@ -43,7 +43,8 @@ computePerformance <- function(DT,
                                MC,
                                IC.data,
                                breaks=NULL,
-                               cutpoints=NULL){
+                               cutpoints=NULL,
+                               ibs.method="left"){
     # {{{ input
     IPA=IBS=Brier= model = reference = NULL
     # inherit everything else from parent frame: summary, metrics, plots, alpha, probs, dolist, et
@@ -107,32 +108,8 @@ computePerformance <- function(DT,
         }
     }
     ## summary should be after metrics because IBS and IPA/R^2 depends on Brier score
-    if (ibs){
-        Dint <- function(x,y,range,na.omit=FALSE){
-            if (is.null(range)) range=c(x[1],x[length(x)])
-            ##   integrate a step function f with
-            ##   values y=f(x) between range[1] and range[2]
-            start <- max(range[1],min(x))
-            Stop <- min(range[2],max(x))
-            if ((Stop-start)<=0)
-                return(0)
-            else{
-                Y=y[x>=start & x<Stop]
-                X=x[x>=start & x<Stop]
-                if (na.omit){
-                    X=X[!is.na(Y)]
-                    Y=Y[!is.na(Y)]
-                } else if (any(is.na(Y))|| any(is.na(X))){
-                    return(NA)
-                }
-                return(1/(Stop-start) * sum(Y*diff(c(X,Stop))))
-            }
-        }
-        if (response.type!="binary"){
-            out[["Brier"]][["score"]][,IBS:=sapply(times,function(t){
-                Dint(x=c(0,times),y=c(0,Brier),range=c(0,t))
-            }),by=c("model")]
-        }
+    if (ibs && response.type != "binary" && "Brier" %in% metrics){
+        out[["Brier"]][["score"]][, IBS := integratedBrier(times, Brier, method = ibs.method), by = "model"]
     }
     if (ipa == TRUE) {
         out[["IPA"]] <- IPACompute(brier.results = copy(out[["Brier"]]),
@@ -155,6 +132,92 @@ computePerformance <- function(DT,
     out[]
 }
 
+## Compute the normalized integral on the sorted grid for one model.
+integratedBrier <- function(times, brier, method = c("left", "trapezoidal")){
+    method <- match.arg(method)
+    if (method == "left"){
+        # Score supplies a sorted, unique, nonnegative grid. Integrate it in one
+        # pass; retain Dint below for other grids used by internal callers.
+        if (length(times) > 0L && !anyNA(times) && all(times >= 0) &&
+            !is.unsorted(times, strictly=TRUE)){
+            positive <- times > 0
+            brier.zero <- if (times[1L] == 0) brier[1L] else 0
+            previous <- head(c(brier.zero,brier[positive]),-1L)
+            areas <- previous * diff(c(0,times[positive]))
+            ibs <- numeric(length(times))
+            ibs[positive] <- cumsum(areas)/times[positive]
+            return(ibs)
+        }
+        ## Preserve the original Dint calculation, including endpoint and NA handling.
+        Dint <- function(x,y,range,na.omit=FALSE){
+            if (is.null(range)) range=c(x[1],x[length(x)])
+            ##   integrate a step function f with
+            ##   values y=f(x) between range[1] and range[2]
+            start <- max(range[1],min(x))
+            Stop <- min(range[2],max(x))
+            if ((Stop-start)<=0)
+                return(0)
+            else{
+                Y=y[x>=start & x<Stop]
+                X=x[x>=start & x<Stop]
+                if (na.omit){
+                    X=X[!is.na(Y)]
+                    Y=Y[!is.na(Y)]
+                } else if (any(is.na(Y))|| any(is.na(X))){
+                    return(NA)
+                }
+                return(1/(Stop-start) * sum(Y*diff(c(X,Stop))))
+            }
+        }
+        return(sapply(times, function(t){
+            Dint(x = c(0, times), y = c(0, brier), range = c(0, t))
+        }))
+    }
+    ## Trapezoidal integration uses both endpoints of each interval.
+    positive <- times > 0
+    brier.zero <- if (any(times == 0)) brier[times == 0] else 0
+    brier <- c(brier.zero, brier[positive])
+    delta_t <- diff(c(0, times[positive]))
+    areas <- delta_t * (head(brier, -1L) + tail(brier, -1L)) / 2
+    ibs <- numeric(length(times))
+    ibs[positive] <- cumsum(areas) / times[positive]
+    ibs
+}
 
 #----------------------------------------------------------------------
 ### computePerformance.R ends here
+
+# Combine model blocks without duplicating the shared null model. Only compact
+# results are combined unless the caller explicitly requests subject-level data.
+combineScoreBlocks <- function(blocks,labels){
+    clean <- function(x,drop.null){
+        if (data.table::is.data.table(x)){
+            keys <- data.table::key(x)
+            if ("model" %in% names(x)){
+                if (drop.null) x <- x[as.character(x[["model"]]) != "Null model"]
+                data.table::set(x,j="model",value=factor(as.character(x[["model"]]),levels=labels))
+            }
+            if (length(keys)) data.table::setkeyv(x,keys)
+            return(x)
+        }
+        if (is.list(x)) return(lapply(x,clean,drop.null=drop.null))
+        x
+    }
+    blocks <- lapply(seq_along(blocks),function(i) clean(blocks[[i]],i>1L))
+    combine <- function(xs){
+        first <- xs[[1L]]
+        if (data.table::is.data.table(first)){
+            out <- data.table::rbindlist(xs,use.names=TRUE)
+            keys <- data.table::key(first)
+            if (length(keys)) data.table::setkeyv(out,keys)
+            return(out)
+        }
+        if (is.list(first)){
+            return(setNames(lapply(names(first),function(nm){
+                combine(lapply(xs,`[[`,nm))
+            }),names(first)))
+        }
+        first
+    }
+    combine(blocks)
+}

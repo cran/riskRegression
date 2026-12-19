@@ -6,7 +6,7 @@
 ##' @param formula formula 
 ##' @param data data
 ##' @param horizon time point
-##' @param cause cause of interst
+##' @param cause cause of interest
 ##' @param ... passed to lattice::levelplot
 ##' @examples
 ##' 

@@ -37,19 +37,28 @@
 ##'     \item \code{"riskQuantile"} calculates
 ##'     time-point specific boxplots for the
 ##'     predicted risks (or biomarker values) conditional on the outcome at the time-point.
-##'     \item \code{"ibs"} calculates integrated Brier scores across the time points at which the Brier score is computed. This works only with
-##'     time-to-event outcome and the results depend on the argument \code{times}.
+##'     \item \code{"ibs"} calculates integrated Brier scores for time-to-event outcomes on the evaluation grid using the method specified by \code{ibs.method}.
+##'     At each positive evaluation time, the integral from zero is divided by that time. If zero is absent from the grid, the Brier score at zero is assumed to be zero.
 ##'     }
 ##'     Set to \code{NULL} to avoid estimation of summary statistics.
+##' @param ibs.method Integration method for \code{summary="ibs"}.
+##'     The default \code{"left"} preserves the original \code{Dint} calculation:
+##'     the Brier score at the left endpoint is held constant over each interval.
+##'     Alternatively, \code{"trapezoidal"} averages the Brier scores at both endpoints.
+##'     Both methods divide the integral from zero by the evaluation time and return zero at time zero.
+##'     With \code{"left"}, a warning recommends trapezoidal integration when the grid omits
+##'     observed event or censoring times between zero and the largest evaluation time,
+##'     when \code{verbose > 0} (for example, \code{verbose=TRUE}). These are potential
+##'     Brier score change times; prediction models can also change between observed times.
 ##' @param plots Character vector specifying for which plots to put data into the result.
 ##'     Currently implemented are \code{"ROC"}, \code{"Calibration"} and \code{"boxplot"}.
 ##'     In addition, one can plot AUC and Brier score as function of time as soon as
 ##'     \code{times} has at least two different values.
 ##' @param cause Event of interest. Used for binary outcome \code{Y}
-##'     to specify that risks are risks of the event \code{Y=event}
+##'     to specify that risks are risks of the event \code{Y=cause}
 ##'     and for competing risks outcome to specify the cause of
 ##'     interest.
-##' @param times For survival and competing risks outcome: list of
+##' @param times For survival and competing risks outcomes: numeric vector of
 ##'     prediction horizons. All times which are greater than the
 ##'     maximal observed time in the data set are automatically removed.
 ##'     Note that the object returned by the function may become huge when
@@ -83,7 +92,7 @@
 ##'     to explicitly setting \code{list(c(0,1),c(0,2),c(1,2))}. A
 ##'     more complex example: Suppose \code{object} has 7 elements and you
 ##'     want to do the following 3 comparisons: 6 vs 3, 2 vs 5 and 2
-##'     vs 3, you should set \code{contrasts=c(6,3),c(2,5,3)}.
+##'     vs 3, you should set \code{contrasts=list(c(3,6),c(5,2),c(3,2))}.
 ##' @param probs Quantiles for retrospective summary statistics of the
 ##'     predicted risks. This affects the result of the function \code{boxplot.Score}.
 ##' @param cens.method Method for dealing with right censored
@@ -94,7 +103,7 @@
 ##'     censored weights (IPCW). Implemented are the Kaplan-Meier method (\code{"km"}) and
 ##' Cox regression (\code{"cox"}) both applied to the censored times. If the right hand side of \code{formula} does not specify covariates,
 ##' the Kaplan-Meier method is used even if this argument is set to \code{"cox"}. Also implemented is a template for users specifying other models to estimate the IPCW. Here the user
-##' should be supply a function, taking as input a \code{"formula"} and \code{"data"}. This does come at the cost of only being able to calculate conservative confidence intervals.
+##' should supply a function, taking as input a \code{"formula"} and \code{"data"}. This does come at the cost of only being able to calculate conservative confidence intervals.
 ##' @param split.method Method for cross-validation. Right now the available choices are
 ##' \itemize{
 ##' \item \code{"bootcv"} bootstrap cross-validation. Argument \code{B} controls the number of bootstraps.
@@ -104,9 +113,11 @@
 ##' \item \code{"loob"} leave-one-out bootstrap cross-validation is performed for the Brier score and leave-pair-out bootstrap cross-validation is performed for the AUC. Argument \code{B} controls the number of bootstraps.
 ##' \item \code{"none"} no data splitting
 ##' }
-##' @param B Number of bootstrap sets for cross-validation. \code{B} should be set to 1, when k-fold cross-validation is used.
-##' @param M Size of subsamples for bootstrap cross-validation. If specified it
-##'     has to be an integer smaller than the size of \code{data}.
+##' @param B Number of bootstrap sets or repetitions of k-fold cross-validation. Set \code{B=1} for a single run of k-fold cross-validation.
+##' @param M Training sample size for bootstrap cross-validation: an integer from 1
+##'     to \code{NROW(data)}, or a fraction strictly between 0 and 1. Values smaller
+##'     than \code{NROW(data)} select subsamples without replacement. The default,
+##'     \code{NROW(data)}, uses sampling with replacement.
 ##' @param seed Super seed for setting training data seeds when
 ##'     randomly splitting (bootstrapping) the data during cross-validation.
 ##' @param trainseeds Seeds for training models during cross-validation.
@@ -120,8 +131,9 @@
 ##' \code{"splitindex"} provides sampling index used to split the data into training and validation sets. It is a function, whose argument is the bootstrap sample, which one wishes to look at.
 ##' \code{"vcov"} provides the variance-covariance matrix for the estimates.
 ##' \code{"iid"} provides the estimated influence function of the estimates.
-##' @param breaks Break points for computing the ROC curve when crossvalidation is applied. Defaults to
-##' \code{seq(0,1,.01)}, although it is not implmeneted for \code{split.method = "loob"} or \code{split.method = "cvk"} and \code{B} > 1 yet.
+##' @param breaks Break points for computing the ROC curve. Defaults to
+##' \code{seq(0,1,.01)} when cross-validation is applied; otherwise, all unique
+##' values of the predictive marker are used. The plotting grid does not affect the AUC estimate.
 ##' @param roc.method Method for averaging ROC curves across data splits.
 ##' If \code{'horizontal'} average crossvalidated specificities for fixed sensitivity values,
 ##' specified in \code{roc.grid}, otherwise, if \code{'vertical'},
@@ -130,7 +142,7 @@
 ##' @param roc.grid Grid points for the averaging of ROC curves.
 ##' A sequence of values at which to compute averages across the ROC curves
 ##' obtained for different data splits during crossvalidation. 
-##' @param censoring.save.memory Only relevant in censored data where censoring weigths are obtained with
+##' @param censoring.save.memory Only relevant in censored data where censoring weights are obtained with
 ##' Cox regression and argument \code{conservative} is set to \code{FALSE}. If \code{TRUE}, save memory by not storing the influence function
 ##' of the cumulative hazard of the censoring as a matrix when calculating standard errors
 ##' with Cox censoring. This can allow one to use \code{Score} on larger test data sets,
@@ -139,38 +151,30 @@
 ##'  A list of argument-lists to control how risks are predicted.
 ##'  The names of the lists should be the S3-classes of the \code{object}.
 ##'  The argument-lists are then passed on to the S3-class specific predictRisk method.
-##'  For example, if your object contains one or several random forest model fitted with the function randomForestSRC::rfsrc then you can
+##'  For example, if your object contains one or several random forest models fitted with the function randomForestSRC::rfsrc then you can
 ##'  specify additional arguments for the function riskRegression::predictRisk.rfsrc which will pass
 ##'  these on to the function randomForestSRC::predict.rfsrc. A specific example in this case would be
 ##'  \code{list(rfsrc=list(na.action="na.impute"))}.
 ##' 
 ##'  A more flexible approach is to write a new predictRisk S3-method. See Details.
-##' @param censoring.save.memory Only relevant in censored data where censoring weigths are obtained with
-##' Cox regression and argument \code{conservative} is set to \code{FALSE}. If \code{TRUE}, save memory by not storing the influence function
-##' of the cumulative hazard of the censoring as a matrix when calculating standard errors
-##' with Cox censoring. This can allow one to use \code{Score} on larger test data sets,
-##' but may be slower.
-##' @param breaks Break points for computing the Roc curve. Defaults to
-#' \code{seq(0,1,.01)} when some form of crossvalidation is applied, otherwise
-#' to all unique values of the predictive marker.
-##' @param roc.method Method for averaging ROC curves across data splits.
-#' If \code{'horizontal'} average crossvalidated specificities for fixed sensitivity values,
-#' specified in \code{roc.grid}, otherwise, if  \code{'vertical'},
-#' average crossvalidated specificities for fixed sensitivity values.
-#' See Fawcett, T. (2006) for details.
-##' @param roc.grid Grid points for the averaging of ROC curves.
-#' A sequence of values at which to compute averages across the ROC curves
-#' obtained for different data splits during crossvalidation.
 ##' @param cutpoints If not \code{NULL}, estimates and standard errors of the TPR (True Positive Rate), 
 ##' FPR (False Positive Rate), PPV (Positive Predictive Value), and NPV (Negative Predictive Value) 
 ##' are given at the \code{cutpoints}. These values are saved in \code{object$AUC$cutpoints}.
-##' @param verbose Verbosity level. Set to '-1' or 'FALSE' to get complete silence. Set to '0' to quiet all messages and warnings but keep the progress.bar.
-##' Set to '1' to see warnings and to '2' (the default) to see both warnings and messages.
-##' If 3 or higher, the program produces debug messages. 
+##' @param model.batch.size Maximum number of non-null models scored together in
+##'     external validation. The default \code{Inf} processes all models together.
+##'     A positive integer reduces intermediate memory use when \code{contrasts=FALSE}
+##'     and \code{keep} does not include \code{"vcov"}. The censoring model is fitted
+##'     once and shared across batches; IPA uses the same null model in each batch.
+##'     Model batching is not available with resampling. Requested prediction,
+##'     plotting and influence-function output still requires memory proportional
+##'     to the full result.
+##' @param verbose Verbosity level. Defaults to \code{FALSE}. Set to \code{FALSE} or \code{-1} for silence, or \code{0} to keep only the progress bar.
+##' Set to \code{TRUE} or \code{1} to see warnings and to \code{2} to see both warnings and messages.
+##' At \code{3} or higher, the program also produces debug messages.
 ##' @param ... Named list containing additional arguments that are passed on to the \code{predictRisk} methods corresponding to object. See examples.
 ##' @return List with scores and assessments of contrasts, i.e.,
 ##'     tests and confidence limits for performance and difference in performance (AUC and Brier),
-##'     summaries and plots. Most elements are in\code{data.table} format.
+##'     summaries and plots. Most elements are in \code{data.table} format.
 ##' @details
 ##' This function works with one or multiple models that predict the risk of an event R(t|X) for a subject
 ##' characterized by predictors X at time t.
@@ -184,13 +188,19 @@
 ##' the predecessors \code{pec::predictSurvProb} and \code{pec::predictEventProb} which have been unified as
 ##' \code{riskRegression::predictRisk}.
 ##'
+##' To reduce intermediate memory in external validation, set \code{model.batch.size}
+##' to a small positive integer and \code{contrasts=FALSE}; see the argument description.
+##' For \code{split.method="bootcv"}, split-level metrics are computed as soon as
+##' predictions are available. Predictions across all splits are retained only when
+##' \code{summary="risks"} or calibration plots are requested.
+##'
 ##' Bootstrap Crossvalidation (see also Gerds & Schumacher 2007 and Mogensen et al. 2012)
 ##'
 ##' B=10, M (not specified or M=NROW(data))
 ##' Training of each of the models in each of 10 bootstrap data sets (learning data sets).
 ##' Learning data sets are obtained by sampling \code{NROW(data)} subjects of the data set
 ##' with replacement. There are roughly \code{.632*NROW(data)} subjects in the learning data (inbag)
-##' and \code{.368*NROW(data)} subjects not in the validation data sets (out-of-bag).
+##' and \code{.368*NROW(data)} subjects in the validation data sets (out-of-bag).
 ##'
 ##' These are used to estimate the scores: AUC, Brier, etc. Reported are averages across the 10 splits.
 ##'
@@ -201,39 +211,39 @@
 ##' data = data.frame(id=1:N, y=rbinom(N,1,.3),x=rnorm(N))
 ##' boot.index = sample(1:N,size=N,replace=TRUE)
 ##' boot.index
-##' inbag = 1:N %in% boot.index
+##' inbag = match(1:N,boot.index,nomatch=0)>0
 ##' outofbag = !inbag
-##' learn.data = data[inbag]
-##' val.data = data[outofbag]
+##' learn.data = data[boot.index, ]
+##' val.data = data[outofbag, ]
 ##' riskRegression:::getSplitMethod("bootcv",B=10,N=17)$index
 ##' }
-##' NOTE: the number .632 is the expected probability to draw one subject (for example subject 1) with
-##' replacement from the data, which does not depend on the sample size:
+##' NOTE: the probability that a particular subject appears at least once in a bootstrap sample is
+##' \code{1-(1-1/N)^N}, which approaches .632 as the sample size increases:
 ##' \code{B=10000}
 ##' \code{N=137}
-##' \code{mean(sapply(1:B, function(b){match(1,sample(1:N,size=N,replace=TRUE),nomatch=0)}))}
+##' \code{mean(sapply(1:B, function(b){any(sample(1:N,size=N,replace=TRUE) == 1)}))}
 ##' \code{N=30}
-##' \code{mean(sapply(1:B, function(b){match(1,sample(1:N,size=N,replace=TRUE),nomatch=0)}))}
+##' \code{mean(sapply(1:B, function(b){any(sample(1:N,size=N,replace=TRUE) == 1)}))}
 ##' \code{N=300}
-##' \code{mean(sapply(1:B, function(b){match(1,sample(1:N,size=N,replace=TRUE),nomatch=0)}))}
+##' \code{mean(sapply(1:B, function(b){any(sample(1:N,size=N,replace=TRUE) == 1)}))}
 ##'
 ##' ## Bootstrap without replacement (training size set to be 70 percent of data)
 ##' B=10, M=.7
 ##'
 ##' Training of each of the models in each of 10 bootstrap data sets (learning data sets).
-##' Learning data sets are obtained by sampling \code{round(.8*NROW(data))} subjects of the data set
-##' without replacement. There are \code{NROW(data)-round(.8*NROW(data))} subjects not in the learning data sets.
+##' Learning data sets are obtained by sampling \code{round(.7*NROW(data))} subjects of the data set
+##' without replacement. There are \code{NROW(data)-round(.7*NROW(data))} subjects not in the learning data sets.
 ##' These are used to estimate the scores: AUC, Brier, etc. Reported are averages across the 10 splits.
 ##' \code{
 ##' set.seed(13)
 ##' N=17
 ##' data = data.frame(id=1:N, y=rbinom(N,1,.3),x=rnorm(N))
-##' boot.index = sample(1:N,size=M,replace=FALSE)
+##' boot.index = sample(1:N,size=round(.7*N),replace=FALSE)
 ##' boot.index
-##' inbag = 1:N %in% boot.index
+##' inbag = match(1:N,boot.index,nomatch=0)>0
 ##' outofbag = !inbag
-##' learn.data = data[inbag]
-##' val.data = data[outofbag]
+##' learn.data = data[boot.index, ]
+##' val.data = data[outofbag, ]
 ##' riskRegression:::getSplitMethod("bootcv",B=10,N=17,M=.7)$index
 ##' }
 ##'
@@ -252,7 +262,7 @@
 ##' summary(x)
 ##'
 ##' ## ROC curve and calibration plot
-##' xb=Score(list("LR(X1+X2+X7+X9)"=lr1,"LR(X3+X5+X6)"=lr2),formula=Y~1,
+##' xb=Score(list("LR(X1+X2+X7+X9)"=lr1,"LR(X3+X5)"=lr2),formula=Y~1,
 ##'          data=testdat,plots=c("calibration","ROC"))
 ##' \dontrun{plotROC(xb)
 ##' plotCalibration(xb)
@@ -532,7 +542,9 @@ Score.list <- function(object,
                        roc.method='vertical',
                        roc.grid=switch(roc.method,"vertical"=seq(0,1,.01),"horizontal"=seq(1,0,-.01)),
                        cutpoints = NULL,
-                       verbose = 2,
+                       verbose = FALSE,
+                       ibs.method = c("left", "trapezoidal"),
+                       model.batch.size = Inf,
                        ...){
     se.conservative=IPCW=IF.AUC.conservative=IF.AUC0=IF.AUC=IC0=Brier=AUC=casecontrol=se=nth.times=riskRegression_time=riskRegression_time_status=riskRegression_ID=WTi=risk=IF.Brier=lower=upper=crossval=b=time=status=model=reference=p=model=pseudovalue=riskRegression_event=residuals=event=riskRegression_status = j = NULL
     # }}}
@@ -560,6 +572,7 @@ Score.list <- function(object,
     }else{
         ibs <- FALSE
     }
+    ibs.method <- match.arg(ibs.method)
     ## IPA
     if (length(posRR <- grep("^ipa$|^rr$|^r2|rsquared$",summary,ignore.case=TRUE))>0){
         if (!null.model) stop("Need the null model to compute IPA/R^2 but argument 'null.model' is FALSE.")
@@ -690,7 +703,7 @@ c.f., Chapter 7, Section 5 in Gerds & Kattan 2021. Medical risk prediction model
     # }}}
     # {{{ Add null model and find names for the object
     if (null.model==TRUE){
-        nullobject <- getNullModel(formula=formula,data=data,response.type=response.type)
+        nullobject <- getNullModel(formula=formula,data=data,response.type=response.type,cause=cause)
     } else{
         nullobject <- NULL
     }
@@ -850,6 +863,14 @@ c.f., Chapter 7, Section 5 in Gerds & Kattan 2021. Medical risk prediction model
         keep.splitindex=FALSE
     }
     # }}}
+    if (length(model.batch.size) != 1L || is.na(model.batch.size) ||
+        model.batch.size < 1 || model.batch.size != floor(model.batch.size)){
+        stop("'model.batch.size' must be a positive integer or Inf.")
+    }
+    block.models <- NF > model.batch.size
+    if (block.models && (do.resample || length(dolist) > 0L || keep.vcov)){
+        stop("Model batching requires split.method='none', contrasts=FALSE and no keep='vcov'.")
+    }
     # {{{ Evaluation landmarks and horizons (times)
     if (response.type %in% c("survival","competing.risks")){
         ## in case of a tie, events are earlier than right censored
@@ -858,7 +879,7 @@ c.f., Chapter 7, Section 5 in Gerds & Kattan 2021. Medical risk prediction model
         if (verbose>2){
             cat("\nThe maximal prediction time horizon is set at:",maxtime,"\n")
         }
-        include.times <- NULL
+        prediction.times <- if (!missing(times)) times else NULL
         if (missing(landmarks)){
             start <- 0
             if (missing(times)){
@@ -870,7 +891,7 @@ c.f., Chapter 7, Section 5 in Gerds & Kattan 2021. Medical risk prediction model
                 }
             } else{
                 if (use.event.times==TRUE)
-                    times <- sort(c(start,unique(times),eventTimes))
+                    times <- sort(unique(c(start,times,eventTimes)))
                 else
                     ## times <- sort(unique(c(start,times)))
                     times <- sort(unique(times))
@@ -880,12 +901,29 @@ c.f., Chapter 7, Section 5 in Gerds & Kattan 2021. Medical risk prediction model
                     message(paste0("Upper limit of followup is ",
                                    maxtime,"\nResults at times higher than ",maxtime," are not computed."))
             }
-            ## need to save indices to modify matrix input
-            include.times <- times <= maxtime
-            times <- times[include.times]
+            # Matrix columns follow the supplied order, or the expanded sorted
+            # grid when use.event.times adds horizons.
+            if (is.null(prediction.times) || use.event.times) prediction.times <- times
+            times <- times[times <= maxtime]
+            prediction.columns <- match(times,prediction.times)
+            object <- lapply(object,function(x){
+                if (is.matrix(x) && NCOL(x) == length(prediction.times) &&
+                    !identical(prediction.columns,seq_len(NCOL(x)))){
+                    x <- x[,prediction.columns,drop=FALSE]
+                }
+                x
+            })
             NT <-  length(times)
             if (NT==0)
                 stop("No evaluation time before maximal end of followup.")
+            ## Check once, before any resampling, for omitted potential Brier change times.
+            if (ibs && ibs.method == "left" && verbose > 0 &&
+                any(!eventTimes[eventTimes > 0 & eventTimes < max(times)] %in% times)){
+                warning("IBS is calculated using the original left-endpoint (Dint) integration, ",
+                        "but 'times' omits observed event or censoring times at which the Brier score may change. ",
+                        "Trapezoidal integration is recommended: set ibs.method = \"trapezoidal\". ",
+                        "Set verbose = FALSE to suppress this warning.", call. = FALSE)
+            }
         } else{
             stop("Landmark updating not yet implemented.")
         }
@@ -902,7 +940,8 @@ c.f., Chapter 7, Section 5 in Gerds & Kattan 2021. Medical risk prediction model
     jack <- NULL
     if (response.type %in% c("survival","competing.risks")){
         if (cens.type=="rightCensored"){
-            getIC <- se.fit[[1]] && !conservative[[1]] && cens.model != "KaplanMeier"
+            getIC <- se.fit[[1]] && !conservative[[1]] && cens.model != "KaplanMeier" &&
+                split.method$internal.name != "BootCv"
             Weights <- getCensoringWeights(formula=formula,
                                            data=data,
                                            times=times,
@@ -951,24 +990,37 @@ c.f., Chapter 7, Section 5 in Gerds & Kattan 2021. Medical risk prediction model
     # {{{ ---------------------------- # }}}
     # {{{ Main calculus                # }}}
     # {{{ ---------------------------- # }}}
+    # Bootstrap validation only needs split-level estimates unless subject-level
+    # risks or calibration data are requested. Release predictions in each worker.
+    stream.bootcv <- split.method$internal.name == "BootCv" &&
+        !("risks" %in% summary) && !("Calibration" %in% plots)
     # {{{ Nosplit performance: external data (hopefully not apparent)
     missing.predictions <- "Don't know yet"
     off.predictions <- "Don't know yet"
     if (split.method$internal.name %in% c("noplan",".632+")){
-        DT <- getPerformanceData(testdata=data,testweights=Weights,traindata=NULL,trainseed=NULL,response.type=response.type,times=times,cause=cause,neworder=neworder,levs=mlevs,labels=mlabels,predictRisk.args=predictRisk.args,nullobject=nullobject,cens.type=cens.type,object=object,object.classes=object.classes,NT=NT,verbose = verbose)
-        if (any(is.na(DT[["risk"]]))){
-            missing.predictions <- DT[,list("Missing.values"=sum(is.na(risk))),by=byvars]
-            if (verbose>0)warning("Missing values in the predicted risks. See `missing.predictions' in output list.")
-        }else{
-            missing.predictions <- "None"
-        }
-        if (("Brier"%in% metrics) && (any(is.na(DT[["risk"]]))|| (max(DT[["risk"]])>1 || min(DT[["risk"]])<0))){
-            off.predictions <- DT[,list("missing.values"=sum(is.na(risk)),"negative.values"=sum(risk<0,na.rm=TRUE),"values.above.1"=sum(risk>1,na.rm=TRUE)),by=byvars]
+        groups <- if (block.models) {
+            lapply(split(seq_len(NF),ceiling(seq_len(NF)/model.batch.size)),
+                   function(ids) c(if (null.model) 0L,ids))
+        } else list(mlevs)
+        scored <- lapply(groups,function(group){
+            DT <- getPerformanceData(testdata=data,testweights=Weights,traindata=NULL,trainseed=NULL,response.type=response.type,times=times,cause=cause,neworder=neworder,levs=group,labels=mlabels[match(group,mlevs)],predictRisk.args=predictRisk.args,nullobject=nullobject,cens.type=cens.type,object=object,object.classes=object.classes,NT=NT,verbose = verbose)
+            diagnostics <- if ("Brier" %in% metrics) {
+                DT[,list(missing.values=sum(is.na(risk)),
+                         negative.values=sum(risk < 0,na.rm=TRUE),
+                         values.above.1=sum(risk > 1,na.rm=TRUE)),by=byvars]
+            } else NULL
+            performance <- computePerformance(DT=DT,N=N,NT=NT,NF=NF,models=list(levels=mlevs,labels=mlabels),response.type=response.type,times=times,jack=jack,cens.type=cens.type,cause=cause,states=states,alpha=alpha,se.fit=se.fit,conservative=conservative,cens.model=cens.model,keep.residuals=keep.residuals,keep.vcov=keep.vcov,keep.iid=keep.iid,dolist=dolist,probs=probs,metrics=metrics,plots=plots,summary=summary,ibs=ibs,ibs.method=ibs.method,ipa = ipa,ROC=ROC,MC=Weights$IC,IC.data=Weights$IC.data,breaks=NULL,cutpoints=cutpoints)
+            list(performance=performance,diagnostics=diagnostics)
+        })
+        missing.predictions <- "None"
+        diagnostics <- rbindlist(lapply(scored,`[[`,"diagnostics"))
+        if (nrow(diagnostics) > 0L &&
+            any(diagnostics$negative.values > 0 | diagnostics$values.above.1 > 0)){
+            off.predictions <- unique(diagnostics)
             if (verbose>0) warning("Predicted values off the probability scale (negative or above 100%). See `off.predictions' in output list.\nOnly a problem for the Brier score, You can stop this warning by setting metrics='auc'.")
-        }else{
-            off.predictions <- "None"
-        }
-        noSplit <- computePerformance(DT=DT,N=N,NT=NT,NF=NF,models=list(levels=mlevs,labels=mlabels),response.type=response.type,times=times,jack=jack,cens.type=cens.type,cause=cause,states=states,alpha=alpha,se.fit=se.fit,conservative=conservative,cens.model=cens.model,keep.residuals=keep.residuals,keep.vcov=keep.vcov,keep.iid=keep.iid,dolist=dolist,probs=probs,metrics=metrics,plots=plots,summary=summary,ibs=ibs,ipa = ipa,ROC=ROC,MC=Weights$IC,IC.data=Weights$IC.data,breaks=NULL,cutpoints=cutpoints)
+        } else off.predictions <- "None"
+        noSplit <- if (block.models) combineScoreBlocks(lapply(scored,`[[`,"performance"),mlabels) else scored[[1L]]$performance
+        rm(scored)
         if (verbose>2) message("computed apparent performance")
     }
     # }}}
@@ -983,7 +1035,7 @@ c.f., Chapter 7, Section 5 in Gerds & Kattan 2021. Medical risk prediction model
             }
         }
         exports <- NULL
-        verbose <- as.numeric(verbose[[1]])
+        verbose <- if (identical(verbose, FALSE)) -1 else as.numeric(verbose[[1]])
         if (verbose >= 0){
             if (!is.null(progress.bar)){
                 if (verbose>1) message("Running crossvalidation algorithm")
@@ -1051,12 +1103,22 @@ c.f., Chapter 7, Section 5 in Gerds & Kattan 2021. Medical risk prediction model
                     testweights <- NULL
                 }
                 DT.b <- getPerformanceData(testdata=testdata,testweights=testweights,traindata=traindata,trainseed=trainseeds[[b]],response.type=response.type,times=times,cause=cause,neworder=NULL,levs=mlevs,labels=mlabels,predictRisk.args=predictRisk.args,nullobject=nullobject,cens.type=cens.type,object=object,object.classes=object.classes,NT=NT,verbose = ifelse(b == 1,verbose,-1))
-                DT.b[,b:=b]
-                DT.b[]
+                if (stream.bootcv){
+                    data.table::setkeyv(DT.b,c(byvars,"riskRegression_ID"))
+                    N.b <- nrow(testdata)
+                    diagnostics <- if ("Brier" %in% metrics) {
+                        DT.b[,list(negative.values=sum(risk<0),
+                                   values.above.1=sum(risk>1)),by=byvars]
+                    } else NULL
+                    performance <- computePerformance(DT=DT.b,N=N.b,NT=NT,NF=NF,models=list(levels=mlevs,labels=mlabels),response.type=response.type,times=times,jack=jack,cens.type=cens.type,cause=cause,states=states,alpha=alpha,se.fit=FALSE,conservative=TRUE,cens.model=cens.model,keep.residuals=FALSE,keep.vcov=FALSE,keep.iid = FALSE,dolist=dolist,probs=probs,metrics=metrics,plots=plots,summary=summary,ibs=ibs,ibs.method=ibs.method,ipa=ipa,ROC=ROC,MC=Weights$IC,IC.data=Weights$IC.data,breaks=if (ROC) breaks else NULL)
+                    list(performance=performance,diagnostics=diagnostics)
+                } else {
+                    DT.b[,b:=b]
+                    DT.b[]
+                }
             }
         }
-        trycombine <- try(DT.B <- rbindlist(DT.B),silent=TRUE)
-        if (inherits(trycombine,"try-error")){
+        if (any(vapply(DT.B,inherits,logical(1),"error"))){
             # error handling (because rbindlist is useless at reporting errors)
             iteration.error <- (1:B)[sapply(DT.B,inherits,"error")]
             n.errors = length(iteration.error)
@@ -1068,33 +1130,44 @@ c.f., Chapter 7, Section 5 in Gerds & Kattan 2021. Medical risk prediction model
             stop(paste0("Errors occured during the training of models in learning sets in ",n.errors," iterations:\n ",
                         iteration.error,"\nThe first error reads:\n",first.error))
         }
-        else if (nrow(DT.B)==0){
-            stop("Training of models did not produce predictions. ")
+        if (stream.bootcv){
+            crossval <- lapply(DT.B,`[[`,"performance")
+            diagnostics <- rbindlist(lapply(DT.B,`[[`,"diagnostics"))
+            if (nrow(diagnostics) > 0L &&
+                any(diagnostics$negative.values > 0 | diagnostics$values.above.1 > 0)){
+                off.predictions <- diagnostics[,lapply(.SD,sum),by=byvars]
+                if (verbose>0) warning("Predicted risks have values off the probability scale (negative or above 100%). See `off.predictions' in the output.")
+            }
+            DT.B <- NULL
+        } else {
+            DT.B <- rbindlist(DT.B)
+            if (nrow(DT.B)==0L) stop("Training of models did not produce predictions.")
+            data.table::setkeyv(DT.B,c(byvars,"riskRegression_ID"))
+            if (!is.null(progress.bar)){
+                cat("\n")
+            }
+            if (any(is.na(DT.B[["risk"]]))){
+                missing.predictions <- DT.B[,list("Missing.values"=sum(is.na(risk))),by=byvars]
+                if (verbose>0) warning("Missing values in the predicted risks. See `missing.predictions' in the output.")
+            }
+            if (("Brier"%in% metrics) && (max(DT.B[["risk"]],na.rm = TRUE)>1 || min(DT.B[["risk"]],na.rm = TRUE)<0)){
+                off.predictions <- DT.B[,list("negative.values"=sum(risk<0),"values.above.1"=sum(risk>1)),by=byvars]
+                if (verbose>0) warning("Predicted risks have values off the probability scale (negative or above 100%). See `off.predictions' in the output.")
+            }
+            if (verbose>2) message("setup data for cross-validation performance")
         }
-        data.table::setkeyv(DT.B,c(byvars,"riskRegression_ID"))
-        if (!is.null(progress.bar)){
-            cat("\n")
-        }
-        if (any(is.na(DT.B[["risk"]]))){
-            missing.predictions <- DT.B[,list("Missing.values"=sum(is.na(risk))),by=byvars]
-            if (verbose>0) warning("Missing values in the predicted risks. See `missing.predictions' in the output.")
-        }
-        if (("Brier"%in% metrics) && (max(DT.B[["risk"]],na.rm = TRUE)>1 || min(DT.B[["risk"]],na.rm = TRUE)<0)){
-            off.predictions <- DT.B[,list("negative.values"=sum(risk<0),"values.above.1"=sum(risk>1)),by=byvars]
-            if (verbose>0) warning("Predicted risks have values off the probability scale (negative or above 100%). See `off.predictions' in the output.")
-        }
-        if (verbose>2) message("setup data for cross-validation performance")
-        # }}}
         # {{{ Leave-one-out bootstrap performance calculation
         if (split.method$internal.name =="crossval" && B == 1){
-            crossvalPerf <- computePerformance(DT=DT.B,N=N,NT=NT,NF=NF,models=list(levels=mlevs,labels=mlabels),response.type=response.type,times=times,jack=jack,cens.type=cens.type,cause=cause,states=states,alpha=alpha,se.fit=se.fit,conservative=conservative,cens.model=cens.model,keep.residuals=FALSE,keep.vcov=FALSE,keep.iid = FALSE,dolist=dolist,probs=probs,metrics=metrics,plots=plots,summary=summary,ibs=ibs,ipa=ipa,ROC=ROC,MC=Weights$IC,IC.data=Weights$IC.data,breaks=NULL)
+            crossvalPerf <- computePerformance(DT=DT.B,N=N,NT=NT,NF=NF,models=list(levels=mlevs,labels=mlabels),response.type=response.type,times=times,jack=jack,cens.type=cens.type,cause=cause,states=states,alpha=alpha,se.fit=se.fit,conservative=conservative,cens.model=cens.model,keep.residuals=FALSE,keep.vcov=FALSE,keep.iid = FALSE,dolist=dolist,probs=probs,metrics=metrics,plots=plots,summary=summary,ibs=ibs,ibs.method=ibs.method,ipa=ipa,ROC=ROC,MC=Weights$IC,IC.data=Weights$IC.data,breaks=NULL)
         } else {
             if (split.method$internal.name %in% c("LeaveOneOutBoot","crossval")){
                 if (verbose>1) message(paste0("Calculating the performance metrics in long format\nlevel-1 data with ",NROW(DT.B)," rows.",ifelse(NROW(DT.B)>1000000," This may take a while ..."," This should be fast ...")))
                 crossvalPerf <- lapply(metrics, function(m){
                     # either crossvalPerf.loob.AUC or crossvalPerf.loob.Brier
                     cvploob = paste0("crossvalPerf.loob.",m)
-                    do.call(cvploob,list(times = times,se.fit = se.fit,NT = NT,response.type = response.type,response.names = response.names,cens.type = cens.type,Weights = Weights,N = N,B = B,DT.B = DT.B,dolist = dolist,alpha = alpha,byvars = byvars,mlabels = mlabels,ipa = ipa,ibs = ibs,keep.residuals = keep.residuals,conservative = conservative,cens.model = cens.model,cause = cause))
+                    cv.args <- list(times = times,se.fit = se.fit,NT = NT,response.type = response.type,response.names = response.names,cens.type = cens.type,Weights = Weights,N = N,B = B,DT.B = DT.B,dolist = dolist,alpha = alpha,byvars = byvars,mlabels = mlabels,ipa = ipa,ibs = ibs,keep.residuals = keep.residuals,conservative = conservative,cens.model = cens.model,cause = cause)
+                    if (m == "Brier") cv.args$ibs.method <- ibs.method
+                    do.call(cvploob, cv.args)
                 })
                 names(crossvalPerf) <- metrics
                 ## FIXME: extracting IPA table 
@@ -1114,7 +1187,7 @@ c.f., Chapter 7, Section 5 in Gerds & Kattan 2021. Medical risk prediction model
                 ## copy paste from bootcv; same method to calculate ROC
                 if (ROC){
                     ## implement ROC here
-                    if (parallel=="snow") exports <- c("DT.B","N.b","cens.model") else exports <- NULL
+                    exports <- NULL # foreach discovers inputs; N.b is local to each iteration
                     if (!is.null(progress.bar)){
                         if (!(progress.bar %in% c(1,2,3))) progress.bar <- 3
                         pb1 <- txtProgressBar(max = B, style = progress.bar,width=20)
@@ -1126,7 +1199,7 @@ c.f., Chapter 7, Section 5 in Gerds & Kattan 2021. Medical risk prediction model
                         if(!is.null(progress.bar)){
                             setTxtProgressBar(pb1, j)
                         }
-                        computePerformance(DT=DT.b,N=N.b,NT=NT,NF=NF,models=list(levels=mlevs,labels=mlabels),response.type=response.type,times=times,jack=jack,cens.type=cens.type,cause=cause,states=states,alpha=alpha,se.fit=FALSE,conservative=TRUE,cens.model=cens.model,keep.residuals=FALSE,keep.vcov=FALSE,keep.iid =FALSE,dolist=dolist,probs=probs,metrics="AUC",plots=plots,summary=summary,ibs=ibs,ipa=ipa,ROC=ROC,MC=Weights$IC,IC.data=Weights$IC.data,breaks=breaks)
+                        computePerformance(DT=DT.b,N=N.b,NT=NT,NF=NF,models=list(levels=mlevs,labels=mlabels),response.type=response.type,times=times,jack=jack,cens.type=cens.type,cause=cause,states=states,alpha=alpha,se.fit=FALSE,conservative=TRUE,cens.model=cens.model,keep.residuals=FALSE,keep.vcov=FALSE,keep.iid =FALSE,dolist=dolist,probs=probs,metrics="AUC",plots=plots,summary=summary,ibs=ibs,ibs.method=ibs.method,ipa=ipa,ROC=ROC,MC=Weights$IC,IC.data=Weights$IC.data,breaks=breaks)
                     }
                     cumROC <- lapply(crossval,function(x) x[["ROC"]][["plotframe"]])
                     TPR=FPR=NULL
@@ -1142,13 +1215,13 @@ c.f., Chapter 7, Section 5 in Gerds & Kattan 2021. Medical risk prediction model
                     }
                     rocbyvars <- "model"
                     if (response.type != "binary"){
-                        rocbyvars <- c(byvars,"times")
+                        rocbyvars <- byvars
                     }
                     cumROC <- lapply(cumROC,function(x) x[,fancy.fun(risk,TPR,FPR,roc.method=roc.method,roc.grid=roc.grid),by=rocbyvars])
                     if (roc.method == "vertical"){
-                        byvars <- c(byvars,"FPR")
+                        rocbyvars <- c(rocbyvars,"FPR")
                     }else{
-                        byvars <- c(byvars,"TPR")
+                        rocbyvars <- c(rocbyvars,"TPR")
                     }
                     cumROC <- rbindlist(cumROC)[,lapply(.SD, mean),by=rocbyvars]
                     setorder(cumROC, cols = "TPR")
@@ -1159,23 +1232,25 @@ c.f., Chapter 7, Section 5 in Gerds & Kattan 2021. Medical risk prediction model
             } else {
                 if (split.method$name=="BootCv"){
                     # {{{ bootcv
-                    ## implement ROC here
-                    if (parallel=="snow") exports <- c("DT.B","N.b","cens.model") else exports <- NULL
-                    if (!is.null(progress.bar)){
-                        if (!(progress.bar %in% c(1,2,3))) progress.bar <- 3
-                        pb1 <- txtProgressBar(max = B, style = progress.bar,width=20)
-                        if (verbose>1) message(paste0("Calculating the performance metrics in ",B," validation data sets"))
-                    }
-                    if (!("ROC" %in% plots)){
-                        breaks <- NULL
-                    }
-                    crossval <- foreach::foreach(j=1:B,.export=exports,.packages="data.table",.errorhandling=errorhandling) %dopar%{
-                        DT.b <- DT.B[b==j]
-                        N.b <- length(unique(DT.b[["riskRegression_ID"]]))
-                        if(!is.null(progress.bar)){
-                            setTxtProgressBar(pb1, j)
+                    if (!stream.bootcv){
+                        ## implement ROC here
+                        exports <- NULL # foreach discovers inputs; N.b is local to each iteration
+                        if (!is.null(progress.bar)){
+                            if (!(progress.bar %in% c(1,2,3))) progress.bar <- 3
+                            pb1 <- txtProgressBar(max = B, style = progress.bar,width=20)
+                            if (verbose>1) message(paste0("Calculating the performance metrics in ",B," validation data sets"))
                         }
-                        computePerformance(DT=DT.b,N=N.b,NT=NT,NF=NF,models=list(levels=mlevs,labels=mlabels),response.type=response.type,times=times,jack=jack,cens.type=cens.type,cause=cause,states=states,alpha=alpha,se.fit=FALSE,conservative=TRUE,cens.model=cens.model,keep.residuals=FALSE,keep.vcov=FALSE,keep.iid = FALSE,dolist=dolist,probs=probs,metrics=metrics,plots=plots,summary=summary,ibs=ibs,ipa=ipa,ROC=ROC,MC=Weights$IC,IC.data=Weights$IC.data,breaks=breaks)
+                        if (!("ROC" %in% plots)){
+                            breaks <- NULL
+                        }
+                        crossval <- foreach::foreach(j=1:B,.export=exports,.packages="data.table",.errorhandling=errorhandling) %dopar%{
+                            DT.b <- DT.B[b==j]
+                            N.b <- length(unique(DT.b[["riskRegression_ID"]]))
+                            if(!is.null(progress.bar)){
+                                setTxtProgressBar(pb1, j)
+                            }
+                            computePerformance(DT=DT.b,N=N.b,NT=NT,NF=NF,models=list(levels=mlevs,labels=mlabels),response.type=response.type,times=times,jack=jack,cens.type=cens.type,cause=cause,states=states,alpha=alpha,se.fit=FALSE,conservative=TRUE,cens.model=cens.model,keep.residuals=FALSE,keep.vcov=FALSE,keep.iid = FALSE,dolist=dolist,probs=probs,metrics=metrics,plots=plots,summary=summary,ibs=ibs,ibs.method=ibs.method,ipa=ipa,ROC=ROC,MC=Weights$IC,IC.data=Weights$IC.data,breaks=breaks)
+                        }
                     }
                     if (!is.null(progress.bar)){
                         cat("\n")
@@ -1306,7 +1381,8 @@ c.f., Chapter 7, Section 5 in Gerds & Kattan 2021. Medical risk prediction model
                     colnames(output$AUC$vcov) <- gsub(paste0("model=",ml),paste0("model=",mlabels[ml]),colnames(output$AUC$vcov))
                     rownames(output$AUC$vcov) <- gsub(paste0("model=",ml),paste0("model=",mlabels[ml]),rownames(output$AUC$vcov))}
             }
-        attr(output$AUC$vcov,"models") <- lab.models
+        if (!is.null(output$AUC$vcov))
+            attr(output$AUC$vcov,"models") <- lab.models
     }
     if (null.model==TRUE) nm <- names(models)[1] else nm <- NULL
     if (!keep.splitindex) split.method$index <- "split index was not saved"

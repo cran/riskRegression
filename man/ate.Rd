@@ -26,6 +26,7 @@ ate(
   mc.cores = 1,
   cl = NULL,
   verbose = TRUE,
+  store = list(weights = FALSE, size.split = NULL),
   ...
 )
 }
@@ -52,11 +53,12 @@ When using \code{estimator="IPTW"}, a model for the treatment should be provided
 When using \code{estimator="AIPTW"} (double robust estimator), a model for the outcome and the treatment should be provided (argument event and treatment), as well as for the censoring (if any, argument censor).}
 
 \item{strata}{[character] Strata variable on which to compute the average risk.
-Incompatible with treatment. Experimental.}
+To be used instead of the treatment argument when the interest lies in the average outcome within group
+instead of the average counterfactual outcome had all subjects experience the exposure of a specific group.}
 
 \item{contrasts}{[character vector] levels of the treatment variable for which the risks should be assessed and compared. Default is to consider all levels.}
 
-\item{allContrasts}{[2-row character matrix] levels of the treatment variable to be compared. Default is to consider all pairwise comparisons.}
+\item{allContrasts}{[2-row character matrix] where each column contains the levels of the treatment variable to be compared. Default is to consider all pairwise comparisons.}
 
 \item{times}{[numeric vector] Time points at which to evaluate average treatment effects.}
 
@@ -94,13 +96,18 @@ Only used when \code{handler="foreach"}.}
 
 \item{verbose}{[logical] If \code{TRUE} inform about estimated run time.}
 
+\item{store}{[list] A list with the following elements: \itemize{
+\item \code{"weights"}: [logical] should the IPCW and IPTW be stored with their influence function?
+\item \code{"size.split"}: [integer] split the dataset in smaller dataset with at most the indicated number of observation.
+The integral term of the AIPTW estimator is computed on one smaller dataset at a time to reduce the memory usage, at the cost of increased computations.
+}}
+
 \item{...}{passed to predictRisk}
 }
 \description{
-Use the g-formula or the IPW or the double robust estimator
-to estimate the average treatment
-    effect (absolute risk difference or ratio)
-based on Cox regression with or without competing risks.
+Use the G-formula or Inverse Probability Weighting (IPW) or double robust (DR) estimators
+to estimate the average treatment effect (absolute risk difference or ratio). 
+Can handle right-censoring and/or competing risks via Cox regression, cause-specific Cox regressions, or IPCW logistic regression.
 }
 \details{
 Argument \bold{event}: \itemize{
@@ -126,7 +133,7 @@ i.e. using the notation of Ozenne et al. (2020) an AIPTW,IPCW estimator instead 
 In presence of censoring, the computation time and memory usage for the evaluation of the AIPTW estimator and its uncertainty do not scale well with the number of observations (n) or the number of unique timepoints (T).
 Point estimation involves n by T matrices, influence function involves n by T by n arrays. \itemize{
 \item for large datasets (e.g. n>5000), bootstrap is recommended as the memory need for the influence function is likely prohibitive.
-\item it is possible to decrease the memory usage for the point estimation by setting the (hidden) argument \code{store=c(size.split=1000)}. The integral term of the AIPTW estimator is then evaluated for 1000 observations at a time, i.e. involing matrices of size 1000 by T instead of n by T. This may lead to increased computation time.
+\item it is possible to decrease the memory usage for the point estimation by setting the argument \code{store=list(size.split=1000)}. The integral term of the AIPTW estimator is then evaluated for 1000 observations at a time, i.e. involving matrices of size 1000 by T instead of n by T. This may lead to increased computation time.
 \item reducing the number of unique timepoints (e.g. by rounding them) will lead to an approximate estimation procedure that is less demanding both in term of computation and memory. The resulting estimator will be more variable than the one based on the original timepoints (i.e. wider confidence intervals).
 }
 }
@@ -176,7 +183,7 @@ model.tables(ateFit1a, times = 5)  ## PH assumption
 ateFit1b <- ate(fit.Cox, treatment = "X1", times = 5:8, data = dtS, band = TRUE)
 summary(ateFit1b)
 
-## by default bands/adjuste p-values computed separately for each treatment modality
+## by default bands/adjusted p-values computed separately for each treatment modality
 summary(ateFit1b, band = 1,
         se = FALSE, type = "diffRisk", short = TRUE, quantile = TRUE)
 ## adjustment over treatment and time using the band argument of confint
@@ -199,6 +206,7 @@ ateFit1d <- ate(fit.Cox, treatment = "X1", times = 5:8, data = dtS,
 
 ## manually defining the cluster to be used
 ## useful when specific packages need to be loaded in each cluster
+if(require(rms)){
 fit.CoxNL <- coxph(Surv(time,event)~ X1+X2+rcs(X6),data=dtS,y=TRUE,x=TRUE)
 
 cl <- parallel::makeCluster(2)
@@ -207,6 +215,7 @@ parallel::clusterEvalQ(cl, library(rms))
 ateFit1e <- ate(fit.CoxNL, treatment = "X1", times = 5:8, data = dtS, 
                 se = TRUE, B = 50, handler = "foreach", cl = cl)
 parallel::stopCluster(cl)
+}
 }
 
 
@@ -280,26 +289,39 @@ ateLava
 #################################
 
 \dontrun{
-## generate data
+#### generate data ####
 n <- 500
 set.seed(10)
-dt <- sampleData(n, outcome="competing.risks")
+dt <- cbind(id=1:n,sampleData(n, outcome="competing.risks"))
 dt$X1 <- factor(rbinom(n, prob = c(0.4) , size = 1), labels = paste0("T",0:1))
 
-## working models
+#### working models ####
 m.event <-  CSC(Hist(time,event)~ X1+X2+X3+X5+X8,data=dt)
 m.censor <-  coxph(Surv(time,event==0)~ X1+X2+X3+X5+X8,data=dt, x = TRUE, y = TRUE)
 m.treatment <-  glm(X1~X2+X3+X5+X8,data=dt,family=binomial(link="logit"))
 
-## prediction + average
+#### prediction + average ####
 ateRobust <- ate(event = m.event,
                  treatment = m.treatment,
                  censor = m.censor,
                  data = dt, times = 5:10, 
-                 cause = 1)
+                 cause = 1, store = c(weights = TRUE))
 summary(ateRobust)
 
-## compare various estimators
+#### visualize IPTW ####
+head(weights(ateRobust, type = "IPTW"))
+colSums(weights(ateRobust, type = "IPTW"))
+
+plot(ateRobust, type = "IPTW")
+plot(ateRobust, type = "probaT")
+## see IPWbox to specify your own IPTW weights
+
+#### visualize IPCW ####
+head(weights(ateRobust, type = "IPCW"))
+colSums(weights(ateRobust, type = "IPCW"))
+plot(ateRobust, type = "IPCW")
+
+#### compare various estimators ####
 system.time( ## about 1.5s
 ateRobust2 <- ate(event = m.event,
                  treatment = m.treatment,
@@ -311,14 +333,14 @@ ateRobust2 <- ate(event = m.event,
 data.table::as.data.table(ateRobust2, type = "meanRisk")
 data.table::as.data.table(ateRobust2, type = "diffRisk")
 
-## reduce memory load by computing the integral term
+#### reduce memory load by computing the integral term ####
 ## on only 100 observations at a time (only relevant when iid = FALSE)
 ateRobust3 <- ate(event = m.event,
                  treatment = m.treatment,
                  censor = m.censor,
                  data = dt, times = 5:10, 
                  cause = 1, se = FALSE,
-                 store = c("size.split" = 100), verbose = 2)
+                 store = list("size.split" = 100), verbose = 2)
 coef(ateRobust3) - coef(ateRobust) ## same
 
 ## approximation to speed up calculations
@@ -333,6 +355,18 @@ ateRobustFast <- ate(event = mRound.event, treatment = m.treatment,
                  data = dt, times = c(5:10), cause = 1, se = TRUE)
 )
 coef(ateRobustFast) - coef(ateRobust) ## inaccuracy
+
+#### consider more than two treatment groups ####
+if(require(nnet)){
+dt$group <- paste(dt$X1,dt$X2,sep=".")
+m.treatment4 <- multinom(group~X3+X5+X8,data=dt)
+ateRobust4 <- ate(event = m.event,
+                 treatment = m.treatment4,
+                 censor = m.censor,
+                 data = dt, times = c(5:10), 
+                 cause = 1, store = c(weights = TRUE))
+ateRobust4
+}
 }
 
 }
@@ -343,11 +377,12 @@ Brice Maxime Hugues Ozenne, Thomas Harder Scheike, Laila Staerk, and Thomas
    (3):751--763, 2020.
 }
 \seealso{
-\code{\link{autoplot.ate}} for a graphical representation the standardized risks. \cr
+\code{\link{plot.ate}} or \code{\link{autoplot.ate}} for a graphical representation the standardized risks. \cr
 \code{\link{coef.ate}} to output estimates for the the average risk, or difference in average risks, or ratio between average risks. \cr
 \code{\link{confint.ate}} to output a list containing all estimates (average & difference & ratio) with their confidence intervals and p-values. \cr
 \code{\link{model.tables.ate}} to output a data.frame containing one type of estimates (average or difference or ratio) with its confidence intervals and p-values.   \cr
 \code{\link{summary.ate}} for displaying in the console a summary of the results.
+\code{\link{weights}} to extract IPTW and IPCW weights
 }
 \author{
 Brice Ozenne \email{broz@sund.ku.dk}

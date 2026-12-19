@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Jan 11 2022 (17:06)
 ## Version:
-## Last-Updated: feb  6 2026 (12:12) 
+## Last-Updated: dec  3 2026 (10:35) 
 ##           By: Thomas Alexander Gerds
-##     Update #: 54
+##     Update #: 57
 #----------------------------------------------------------------------
 ##
 ### Commentary:
@@ -36,7 +36,7 @@ AUC.competing.risks <- function(DT,
                                 ...){
     riskRegression_ID=model=times=risk=Cases=riskRegression_time=riskRegression_status=riskRegression_event=Controls1=Controls2=TPR=FPR=WTi=Wt=ipcwControls1=ipcwControls2=ipcwCases=IF.AUC=lower=se=upper=AUC=nth.times=NULL
     output = NULL
-    aucDT <- DT[model != "Null model"]
+    aucDT <- DT[model != "Null model",c("model","times","riskRegression_ID","risk","riskRegression_time","riskRegression_status","riskRegression_event","WTi","Wt"),with=FALSE]
     dolist <- dolist[sapply(dolist,function(do){match("0",do,nomatch=0L)})==0]
     ## assign Weights before ordering
     aucDT[,ipcwControls1:=1/(Wt*N)]
@@ -213,7 +213,6 @@ AUC.competing.risks <- function(DT,
     data.table::setkey(aucDT,model,times)
     if (se.fit[[1]]==1L){
         aucDT[,nth.times:=as.numeric(factor(times))]
-        
         ## compute influence function
         ## data.table::setorder(aucDT,model,times,time,-riskRegression_status)
         data.table::setorder(aucDT,model,times,riskRegression_ID)

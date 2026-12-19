@@ -112,13 +112,12 @@ getPerformanceData <- function(testdata,
             if (response.type[1] == "binary"){
                 cat("\n")
                 print(pred[is.na(risk),data.table::data.table("Missing values" = .N),by = list(model)])
-                stop("Missing values in predicted risk detected.")
             } else{
                 cat("\n")
                 print(pred[is.na(risk),data.table::data.table("Missing values" = .N),by = list(model,times)])
             }
-            stop("Missing values in predicted risk detected.")
         }
+        stop("Missing values in predicted risk detected.")
     }
     if (verbose>2) message("\nTrained the model(s) and extracted the predictions")
     # }}}

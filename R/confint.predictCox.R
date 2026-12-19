@@ -25,7 +25,7 @@
 ##' @param parm [character] the type of predicted value for which the confidence intervals should be output.
 ##' Can be \code{"survival"} or \code{"cumhazard"}.
 ##' @param cumhazard.transform [character] the transformation used to improve coverage
-##' of the confidence intervals for the cumlative hazard in small samples.
+##' of the confidence intervals for the cumulative hazard in small samples.
 ##' Can be \code{"none"}, \code{"log"}.
 ##' @param survival.transform [character] the transformation used to improve coverage
 ##' of the confidence intervals for the survival in small samples.

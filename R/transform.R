@@ -23,7 +23,7 @@
 ##'
 ##' @param estimate [numeric matrix] the estimate value before transformation.
 ##' @param se [numeric matrix] the standard error before transformation.
-##' @param type [character] the transforamtion.
+##' @param type [character] the transformation.
 ##' Can be \code{"none"}, \code{"log"}, \code{"loglog"}, \code{"cloglog"}, \code{"atanh"} (Fisher transform), or \code{"atanh2"} (modified Fisher transform for [0-1] variable).
 ##' 
 ##' @details Use a delta method to find the standard error after transformation.
@@ -72,7 +72,7 @@ transformSE <- function(estimate, se, type){
 ##'
 ##' @param estimate [numeric matrix] the estimate value before transformation.
 ##' @param iid [numeric array] the standard error before transformation.
-##' @param type [character] the transforamtion.
+##' @param type [character] the transformation.
 ##' Can be  \code{"none"}, \code{"log"}, \code{"loglog"}, \code{"cloglog"}, \code{"atanh"} (Fisher transform), or \code{"atanh2"} (modified Fisher transform for [0-1] variable).
 ##' 
 ##' @details Use a delta method to find the standard error after transformation.
@@ -131,7 +131,7 @@ transformIID <- function(estimate, iid, type){
 ##' @param estimate [numeric matrix] the estimate value before transformation.
 ##' @param se [numeric matrix] the standard error after transformation.
 ##' @param quantile [numeric vector] quantile that will be multiplied to each column of \code{se}.
-##' @param type [character] the transforamtion.
+##' @param type [character] the transformation.
 ##' Can be \code{"none"}, \code{"log"}, \code{"loglog"}, \code{"cloglog"}, \code{"atanh"} (Fisher transform), or \code{"atanh2"} (modified Fisher transform for [0-1] variable).
 ##' @param min.value [numeric] if not \code{NULL} and the lower bound of the confidence interval is below \code{min},
 ##' it will be set at \code{min}. 
@@ -198,7 +198,7 @@ transformCI <- function(estimate, se, quantile, type, min.value, max.value){
 ##' @param estimate [numeric matrix] the estimate value before transformation.
 ##' @param se [numeric matrix] the standard error after transformation.
 ##' @param null [numeric] the value of the estimate (before transformation) under the null hypothesis.
-##' @param type [character] the transforamtion.
+##' @param type [character] the transformation.
 ##' Can be \code{"none"}, \code{"log"}, \code{"loglog"}, \code{"cloglog"}, \code{"atanh"} (Fisher transform), or \code{"atanh2"} (modified Fisher transform for [0-1] variable).
 ##' @param alternative [character] a character string specifying the alternative hypothesis,
 ##' must be one of \code{"two.sided"} (default), \code{"greater"} or \code{"less"}.
@@ -232,7 +232,7 @@ transformT <- function(estimate, se, null, type, alternative){
 ##' @param se [numeric matrix] the standard error before transformation.
 ##' @param iid [numeric array] the iid decomposition before transformation.
 ##' @param null [numeric] the value of the estimate (before transformation) under the null hypothesis.
-##' @param type [character] the transforamtion.
+##' @param type [character] the transformation.
 ##' Can be \code{"log"}, \code{"loglog"}, \code{"cloglog"}, or \code{"atanh"} (Fisher transform), or \code{"atanh2"} (modified Fisher transform for [0-1] variable).
 ##' @param conf.level [numeric, 0-1] Level of confidence.
 ##' @param alternative [character] a character string specifying the alternative hypothesis,
@@ -253,7 +253,7 @@ transformT <- function(estimate, se, null, type, alternative){
 ##' @details The iid decomposition must have dimensions [n.obs,time,n.prediction]
 ##' while estimate and se must have dimensions [n.prediction,time].
 ##'
-##' Single step max adjustment for multiple comparisons, i.e. accounting for the correlation between the test statistics but not for the ordering of the tests, can be performed setting the arguemnt \code{method.band} to \code{"maxT-integration"} or \code{"maxT-simulation"}. The former uses numerical integration (\code{pmvnorm} and \code{qmvnorm} to perform the adjustment while the latter using simulation. Both assume that the test statistics are jointly normally distributed. 
+##' Single step max adjustment for multiple comparisons, i.e. accounting for the correlation between the test statistics but not for the ordering of the tests, can be performed setting the argument \code{method.band} to \code{"maxT-integration"} or \code{"maxT-simulation"}. The former uses numerical integration (\code{pmvnorm} and \code{qmvnorm} to perform the adjustment while the latter using simulation. Both assume that the test statistics are jointly normally distributed.
 ##'
 ##' @examples
 ##' set.seed(10)

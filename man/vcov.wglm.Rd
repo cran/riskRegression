@@ -14,7 +14,7 @@
 \item{type}{[character] should the robust variance-covariance matrix be computing accounting for the uncertainty of the IPCW (\code{"robust"})
 or ignoring the uncertainty of the IPCW (\code{"robust-wknown"}), or model-based ignoring the uncertainty of the IPCW  (\code{"model-wknown"})?}
 
-\item{simplify}{[logical] should the ouput be converted to a matrix when only one timepoint is requested. Otherwise will always return a list.}
+\item{simplify}{[logical] should the output be converted to a matrix when only one timepoint is requested. Otherwise will always return a list.}
 
 \item{...}{Not used.}
 }

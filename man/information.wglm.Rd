@@ -11,7 +11,7 @@
 
 \item{times}{[numeric vector] time points at which the score should be output.}
 
-\item{simplify}{[logical] should the ouput be converted to a matrix when only one timepoint is requested. Otherwise will always return a list.}
+\item{simplify}{[logical] should the output be converted to a matrix when only one timepoint is requested. Otherwise will always return a list.}
 
 \item{...}{Not used.}
 }

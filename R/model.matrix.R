@@ -72,7 +72,7 @@ model.matrix.cph <- function(object, data, ...){
 #' @param data a dataset.
 #' @param ... not used
 #' 
-#' @details mainly a copy paste of the begining of the \code{phreg} function.
+#' @details mainly a copy paste of the beginning of the \code{phreg} function.
 #' 
 #' @method model.matrix phreg
 model.matrix.phreg <- function(object, data, ...){

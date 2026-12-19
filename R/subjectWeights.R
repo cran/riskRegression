@@ -2,7 +2,7 @@
 # {{{ method root
 #' Estimation of censoring probabilities at subject specific times
 #' 
-#' This function is used internally to contruct pseudo values by inverse of the
+#' This function is used internally to construct pseudo values by inverse of the
 #' probability of censoring weights.
 #' 
 #' Inverse of the probability of censoring weights usually refer to the

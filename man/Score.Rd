@@ -44,7 +44,9 @@ Score(object, ...)
   roc.grid = switch(roc.method, vertical = seq(0, 1, 0.01), horizontal = seq(1, 0,
     -0.01)),
   cutpoints = NULL,
-  verbose = 2,
+  verbose = FALSE,
+  ibs.method = c("left", "trapezoidal"),
+  model.batch.size = Inf,
   ...
 )
 }
@@ -73,8 +75,8 @@ statistics to apply to the predicted risks. Choices are \code{"risks"}, \code{"I
 \item \code{"riskQuantile"} calculates
 time-point specific boxplots for the
 predicted risks (or biomarker values) conditional on the outcome at the time-point.
-\item \code{"ibs"} calculates integrated Brier scores across the time points at which the Brier score is computed. This works only with
-time-to-event outcome and the results depend on the argument \code{times}.
+\item \code{"ibs"} calculates integrated Brier scores for time-to-event outcomes on the evaluation grid using the method specified by \code{ibs.method}.
+At each positive evaluation time, the integral from zero is divided by that time. If zero is absent from the grid, the Brier score at zero is assumed to be zero.
 }
 Set to \code{NULL} to avoid estimation of summary statistics.}
 
@@ -84,11 +86,11 @@ In addition, one can plot AUC and Brier score as function of time as soon as
 \code{times} has at least two different values.}
 
 \item{cause}{Event of interest. Used for binary outcome \code{Y}
-to specify that risks are risks of the event \code{Y=event}
+to specify that risks are risks of the event \code{Y=cause}
 and for competing risks outcome to specify the cause of
 interest.}
 
-\item{times}{For survival and competing risks outcome: list of
+\item{times}{For survival and competing risks outcomes: numeric vector of
 prediction horizons. All times which are greater than the
 maximal observed time in the data set are automatically removed.
 Note that the object returned by the function may become huge when
@@ -129,7 +131,7 @@ If \code{TRUE} do all possible comparisons. For
   to explicitly setting \code{list(c(0,1),c(0,2),c(1,2))}. A
   more complex example: Suppose \code{object} has 7 elements and you
   want to do the following 3 comparisons: 6 vs 3, 2 vs 5 and 2
-  vs 3, you should set \code{contrasts=c(6,3),c(2,5,3)}.}
+  vs 3, you should set \code{contrasts=list(c(3,6),c(5,2),c(3,2))}.}
 
 \item{probs}{Quantiles for retrospective summary statistics of the
 predicted risks. This affects the result of the function \code{boxplot.Score}.}
@@ -143,7 +145,7 @@ Right now pseudo values  are only used for calibration curves.}
     censored weights (IPCW). Implemented are the Kaplan-Meier method (\code{"km"}) and
 Cox regression (\code{"cox"}) both applied to the censored times. If the right hand side of \code{formula} does not specify covariates,
 the Kaplan-Meier method is used even if this argument is set to \code{"cox"}. Also implemented is a template for users specifying other models to estimate the IPCW. Here the user
-should be supply a function, taking as input a \code{"formula"} and \code{"data"}. This does come at the cost of only being able to calculate conservative confidence intervals.}
+should supply a function, taking as input a \code{"formula"} and \code{"data"}. This does come at the cost of only being able to calculate conservative confidence intervals.}
 
 \item{split.method}{Method for cross-validation. Right now the available choices are
 \itemize{
@@ -155,10 +157,12 @@ should be supply a function, taking as input a \code{"formula"} and \code{"data"
 \item \code{"none"} no data splitting
 }}
 
-\item{B}{Number of bootstrap sets for cross-validation. \code{B} should be set to 1, when k-fold cross-validation is used.}
+\item{B}{Number of bootstrap sets or repetitions of k-fold cross-validation. Set \code{B=1} for a single run of k-fold cross-validation.}
 
-\item{M}{Size of subsamples for bootstrap cross-validation. If specified it
-has to be an integer smaller than the size of \code{data}.}
+\item{M}{Training sample size for bootstrap cross-validation: an integer from 1
+to \code{NROW(data)}, or a fraction strictly between 0 and 1. Values smaller
+than \code{NROW(data)} select subsamples without replacement. The default,
+\code{NROW(data)}, uses sampling with replacement.}
 
 \item{seed}{Super seed for setting training data seeds when
 randomly splitting (bootstrapping) the data during cross-validation.}
@@ -184,27 +188,27 @@ randomly splitting (bootstrapping) the data during cross-validation.}
 \item{predictRisk.args}{A list of argument-lists to control how risks are predicted.
  The names of the lists should be the S3-classes of the \code{object}.
  The argument-lists are then passed on to the S3-class specific predictRisk method.
- For example, if your object contains one or several random forest model fitted with the function randomForestSRC::rfsrc then you can
+ For example, if your object contains one or several random forest models fitted with the function randomForestSRC::rfsrc then you can
  specify additional arguments for the function riskRegression::predictRisk.rfsrc which will pass
  these on to the function randomForestSRC::predict.rfsrc. A specific example in this case would be
  \code{list(rfsrc=list(na.action="na.impute"))}.
 
  A more flexible approach is to write a new predictRisk S3-method. See Details.}
 
-\item{censoring.save.memory}{Only relevant in censored data where censoring weigths are obtained with
+\item{censoring.save.memory}{Only relevant in censored data where censoring weights are obtained with
 Cox regression and argument \code{conservative} is set to \code{FALSE}. If \code{TRUE}, save memory by not storing the influence function
 of the cumulative hazard of the censoring as a matrix when calculating standard errors
 with Cox censoring. This can allow one to use \code{Score} on larger test data sets,
 but may be slower.}
 
-\item{breaks}{Break points for computing the Roc curve. Defaults to
-\code{seq(0,1,.01)} when some form of crossvalidation is applied, otherwise
-to all unique values of the predictive marker.}
+\item{breaks}{Break points for computing the ROC curve. Defaults to
+\code{seq(0,1,.01)} when cross-validation is applied; otherwise, all unique
+values of the predictive marker are used. The plotting grid does not affect the AUC estimate.}
 
 \item{roc.method}{Method for averaging ROC curves across data splits.
 If \code{'horizontal'} average crossvalidated specificities for fixed sensitivity values,
-specified in \code{roc.grid}, otherwise, if  \code{'vertical'},
-average crossvalidated specificities for fixed sensitivity values.
+specified in \code{roc.grid}, otherwise, if \code{'vertical'},
+average crossvalidated sensitivities for fixed specificity values.
 See Fawcett, T. (2006) for details.}
 
 \item{roc.grid}{Grid points for the averaging of ROC curves.
@@ -215,14 +219,33 @@ obtained for different data splits during crossvalidation.}
 FPR (False Positive Rate), PPV (Positive Predictive Value), and NPV (Negative Predictive Value) 
 are given at the \code{cutpoints}. These values are saved in \code{object$AUC$cutpoints}.}
 
-\item{verbose}{Verbosity level. Set to '-1' or 'FALSE' to get complete silence. Set to '0' to quiet all messages and warnings but keep the progress.bar.
-Set to '1' to see warnings and to '2' (the default) to see both warnings and messages.
-If 3 or higher, the program produces debug messages.}
+\item{verbose}{Verbosity level. Defaults to \code{FALSE}. Set to \code{FALSE} or \code{-1} for silence, or \code{0} to keep only the progress bar.
+Set to \code{TRUE} or \code{1} to see warnings and to \code{2} to see both warnings and messages.
+At \code{3} or higher, the program also produces debug messages.}
+
+\item{ibs.method}{Integration method for \code{summary="ibs"}.
+The default \code{"left"} preserves the original \code{Dint} calculation:
+the Brier score at the left endpoint is held constant over each interval.
+Alternatively, \code{"trapezoidal"} averages the Brier scores at both endpoints.
+Both methods divide the integral from zero by the evaluation time and return zero at time zero.
+With \code{"left"}, a warning recommends trapezoidal integration when the grid omits
+observed event or censoring times between zero and the largest evaluation time,
+when \code{verbose > 0} (for example, \code{verbose=TRUE}). These are potential
+Brier score change times; prediction models can also change between observed times.}
+
+\item{model.batch.size}{Maximum number of non-null models scored together in
+external validation. The default \code{Inf} processes all models together.
+A positive integer reduces intermediate memory use when \code{contrasts=FALSE}
+and \code{keep} does not include \code{"vcov"}. The censoring model is fitted
+once and shared across batches; IPA uses the same null model in each batch.
+Model batching is not available with resampling. Requested prediction,
+plotting and influence-function output still requires memory proportional
+to the full result.}
 }
 \value{
 List with scores and assessments of contrasts, i.e.,
     tests and confidence limits for performance and difference in performance (AUC and Brier),
-    summaries and plots. Most elements are in\code{data.table} format.
+    summaries and plots. Most elements are in \code{data.table} format.
 }
 \description{
 Methods to score the predictive performance of risk markers and risk prediction models
@@ -257,13 +280,19 @@ for predicting risks. But users can quickly extend the package as explained in d
 the predecessors \code{pec::predictSurvProb} and \code{pec::predictEventProb} which have been unified as
 \code{riskRegression::predictRisk}.
 
+To reduce intermediate memory in external validation, set \code{model.batch.size}
+to a small positive integer and \code{contrasts=FALSE}; see the argument description.
+For \code{split.method="bootcv"}, split-level metrics are computed as soon as
+predictions are available. Predictions across all splits are retained only when
+\code{summary="risks"} or calibration plots are requested.
+
 Bootstrap Crossvalidation (see also Gerds & Schumacher 2007 and Mogensen et al. 2012)
 
 B=10, M (not specified or M=NROW(data))
 Training of each of the models in each of 10 bootstrap data sets (learning data sets).
 Learning data sets are obtained by sampling \code{NROW(data)} subjects of the data set
 with replacement. There are roughly \code{.632*NROW(data)} subjects in the learning data (inbag)
-and \code{.368*NROW(data)} subjects not in the validation data sets (out-of-bag).
+and \code{.368*NROW(data)} subjects in the validation data sets (out-of-bag).
 
 These are used to estimate the scores: AUC, Brier, etc. Reported are averages across the 10 splits.
 
@@ -274,39 +303,39 @@ N=17
 data = data.frame(id=1:N, y=rbinom(N,1,.3),x=rnorm(N))
 boot.index = sample(1:N,size=N,replace=TRUE)
 boot.index
-inbag = 1:N %in% boot.index
+inbag = match(1:N,boot.index,nomatch=0)>0
 outofbag = !inbag
-learn.data = data[inbag]
-val.data = data[outofbag]
+learn.data = data[boot.index, ]
+val.data = data[outofbag, ]
 riskRegression:::getSplitMethod("bootcv",B=10,N=17)$index
 }
-NOTE: the number .632 is the expected probability to draw one subject (for example subject 1) with
-replacement from the data, which does not depend on the sample size:
+NOTE: the probability that a particular subject appears at least once in a bootstrap sample is
+\code{1-(1-1/N)^N}, which approaches .632 as the sample size increases:
 \code{B=10000}
 \code{N=137}
-\code{mean(sapply(1:B, function(b){match(1,sample(1:N,size=N,replace=TRUE),nomatch=0)}))}
+\code{mean(sapply(1:B, function(b){any(sample(1:N,size=N,replace=TRUE) == 1)}))}
 \code{N=30}
-\code{mean(sapply(1:B, function(b){match(1,sample(1:N,size=N,replace=TRUE),nomatch=0)}))}
+\code{mean(sapply(1:B, function(b){any(sample(1:N,size=N,replace=TRUE) == 1)}))}
 \code{N=300}
-\code{mean(sapply(1:B, function(b){match(1,sample(1:N,size=N,replace=TRUE),nomatch=0)}))}
+\code{mean(sapply(1:B, function(b){any(sample(1:N,size=N,replace=TRUE) == 1)}))}
 
 ## Bootstrap without replacement (training size set to be 70 percent of data)
 B=10, M=.7
 
 Training of each of the models in each of 10 bootstrap data sets (learning data sets).
-Learning data sets are obtained by sampling \code{round(.8*NROW(data))} subjects of the data set
-without replacement. There are \code{NROW(data)-round(.8*NROW(data))} subjects not in the learning data sets.
+Learning data sets are obtained by sampling \code{round(.7*NROW(data))} subjects of the data set
+without replacement. There are \code{NROW(data)-round(.7*NROW(data))} subjects not in the learning data sets.
 These are used to estimate the scores: AUC, Brier, etc. Reported are averages across the 10 splits.
 \code{
 set.seed(13)
 N=17
 data = data.frame(id=1:N, y=rbinom(N,1,.3),x=rnorm(N))
-boot.index = sample(1:N,size=M,replace=FALSE)
+boot.index = sample(1:N,size=round(.7*N),replace=FALSE)
 boot.index
-inbag = 1:N %in% boot.index
+inbag = match(1:N,boot.index,nomatch=0)>0
 outofbag = !inbag
-learn.data = data[inbag]
-val.data = data[outofbag]
+learn.data = data[boot.index, ]
+val.data = data[outofbag, ]
 riskRegression:::getSplitMethod("bootcv",B=10,N=17,M=.7)$index
 }
 }
@@ -325,7 +354,7 @@ print(x)
 summary(x)
 
 ## ROC curve and calibration plot
-xb=Score(list("LR(X1+X2+X7+X9)"=lr1,"LR(X3+X5+X6)"=lr2),formula=Y~1,
+xb=Score(list("LR(X1+X2+X7+X9)"=lr1,"LR(X3+X5)"=lr2),formula=Y~1,
          data=testdat,plots=c("calibration","ROC"))
 \dontrun{plotROC(xb)
 plotCalibration(xb)

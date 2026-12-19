@@ -23,7 +23,7 @@
 #' @param formula.event [formula] a formula with a Surv object on the left hand side and the covariates for the logistic regression on the right hand side.
 #' @param formula.censor [formula] an optional formula indicating on its right hand side the covariates for the censoring model.
 #' @param times [numeric vector] time points at which to model the probability of experiencing an event.
-#' @param data [data.frame] dataset containing the time at which the event occured, the type of event, and regressors used to fit the censoring and logistic models.
+#' @param data [data.frame] dataset containing the time at which the event occurred, the type of event, and regressors used to fit the censoring and logistic models.
 #' @param cause [character or numeric] the cause of interest. Defaults to the first cause. 
 #' @param fitter [character] routine to fit the Cox regression models.
 #' @param ties [character] method used to handle ties when using a Cox model (\code{"breslow"} or \code{"efron"}).
@@ -71,7 +71,7 @@
 #'
 #' summary(ate(e.wglm, data = dFull, times = tau, treatment = "X1", verbose = FALSE))
 #' #### right-censoring ####
-#' ## no covariante in the censoring model (independent censoring)
+#' ## no covariate in the censoring model (independent censoring)
 #' eC.wglm <- wglm(Surv(time,event) ~ X1,
 #'                times = tau, data = dSurv, product.limit = TRUE)
 #' summary(eC.wglm)
@@ -339,7 +339,7 @@ formula.wglm <- function(x, ...){
 #'
 #' @param object a wglm object.
 #' @param times [numeric vector] time points at which the estimates should be output. 
-#' @param simplify [logical] should the ouput be converted to a vector when only one timepoint is requested. Otherwise will always return a matrix.
+#' @param simplify [logical] should the output be converted to a vector when only one timepoint is requested. Otherwise will always return a matrix.
 #' @param ... Not used.
 #' @export
 coef.wglm <- function(object, times = NULL, simplify = TRUE, ...){
@@ -456,7 +456,7 @@ model.tables.wglm <- function(x, times = NULL, type = "robust", level = 0.95, ..
 #' @param times [numeric vector] time points at which the variance-covariance matrix should be output. 
 #' @param type [character] should the robust variance-covariance matrix be computing accounting for the uncertainty of the IPCW (\code{"robust"})
 #' or ignoring the uncertainty of the IPCW (\code{"robust-wknown"}), or model-based ignoring the uncertainty of the IPCW  (\code{"model-wknown"})?
-#' @param simplify [logical] should the ouput be converted to a matrix when only one timepoint is requested. Otherwise will always return a list.
+#' @param simplify [logical] should the output be converted to a matrix when only one timepoint is requested. Otherwise will always return a list.
 #' @param ... Not used.
 #' @export
 vcov.wglm <- function(object, times = NULL, type = "robust", simplify = TRUE, ...){
@@ -619,7 +619,7 @@ print.wglm <- function(x, times = NULL, short = FALSE, ...){
 #' @param x a wglm object.
 #' @param indiv [logical] should the individual score be output? Otherwise the total score (i.e. summed over all individuals will be output).
 #' @param times [numeric vector] time points at which the score should be output. 
-#' @param simplify [logical] should the ouput be converted to a matrix when only one timepoint is requested. Otherwise will always return a list.
+#' @param simplify [logical] should the output be converted to a matrix when only one timepoint is requested. Otherwise will always return a list.
 #' @param ... Not used.
 #' @export
 score.wglm <- function(x, indiv = FALSE, times = NULL, simplify = TRUE, ...){
@@ -674,7 +674,7 @@ score.wglm <- function(x, indiv = FALSE, times = NULL, simplify = TRUE, ...){
 #'
 #' @param x a wglm object.
 #' @param times [numeric vector] time points at which the score should be output. 
-#' @param simplify [logical] should the ouput be converted to a matrix when only one timepoint is requested. Otherwise will always return a list.
+#' @param simplify [logical] should the output be converted to a matrix when only one timepoint is requested. Otherwise will always return a list.
 #' @param ... Not used.
 #' @export
 information.wglm <- function(x, times = NULL, simplify = TRUE, ...){
@@ -724,11 +724,11 @@ information.wglm <- function(x, times = NULL, simplify = TRUE, ...){
 
 ## * iid.wglm
 #' @title IID for IPCW Logistic Regressions
-#' @description Compute the decomposition in iid elements of the ML estimor of IPCW logistic regressions.
+#' @description Compute the decomposition in iid elements of the ML estimator of IPCW logistic regressions.
 #'
 #' @param x a wglm object.
 #' @param times [numeric vector] time points at which the iid should be output. 
-#' @param simplify [logical] should the ouput be converted to a matrix when only one timepoint is requested. Otherwise will always return a list.
+#' @param simplify [logical] should the output be converted to a matrix when only one timepoint is requested. Otherwise will always return a list.
 #' @param store [vector] when evaluating the iid, should prediction be only computed for unique covariate sets and mapped back to the original dataset (\code{data="minimal"}). Otherwise use \code{data="full"}.
 #' @param ... Not used.
 #' @export
@@ -835,7 +835,7 @@ iid.wglm <- function(x, times = NULL, simplify = TRUE, store = NULL, ...){
 #' @param object a wglm object.
 #' @param times [numeric vector] time points at which the weights should be output. 
 #' @param prefix [character] used to name the columns. Can be \code{NA} to keep the original names.
-#' @param simplify [logical] should the ouput be converted to a vector when only one timepoint is requested. Otherwise will always return a matrix.
+#' @param simplify [logical] should the output be converted to a vector when only one timepoint is requested. Otherwise will always return a matrix.
 #' @param ... Not used.
 #' @export
 #'

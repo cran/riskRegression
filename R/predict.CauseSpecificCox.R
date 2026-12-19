@@ -74,59 +74,80 @@
 #' d$time.round <- round(d$time,1) ## create tied events
 #' ttt <- sort(sample(x = unique(d$time), size = 10))
 #'
-#' ########################
-#' #### Aalen-Johansen ####
-#' ########################
-#'
-#' #### no ties
+#' ##################################
+#' #### Aalen-Johansen (no ties) ####
+#' ##################################
+#' 
 #' fit.AE <- CSC(Hist(time, event) ~ 1, data = d)
+#' 
+#' ## Aalen-Johansen product-limit estimator for the risk/CIF
+#' ePL.AE <- predict(fit.AE, se = TRUE) ## default is product.limit = TRUE
+#' as.data.table(ePL.AE)
+#' plot(ePL.AE, atRisk = TRUE)
+#' plot(ePL.AE, alpha = 0.1, size.estimate = 1, atRisk = TRUE)
+#'
+#' ## user-specific timepoints
+#' predict(fit.AE, newdata = d[1], times = 1:10, cause = 1)
+#'
+#' ## same as prodlim
 #' GS.AE <- prodlim(Hist(time, event) ~ 1, data = d)
+#' range(ePL.AE$absRisk - GS.AE$cuminc[[1]])
 #'
-#' ## product limit
-#' ePL.AE <- predict(fit.AE, newdata = d[1], times = GS.AE$time,
-#'                   product.limit = TRUE, cause = 1)
-#' range(ePL.AE$absRisk - GS.AE$cuminc[[1]]) ## same
+#' ## exponential approx. vs. product limit
+#' range(predict(fit.AE, product.limit = FALSE)$absRisk - ePL.AE$absRisk)
 #' 
-#' ## exponential approximation
-#' predict(fit.AE, newdata = d[1], times = GS.AE$time,
-#'         product.limit = FALSE, cause = 1)
+#' ####################################
+#' #### Aalen-Johansen (with ties) ####
+#' ####################################
+#'
+#' Utimes <- unique(sort(d$time.round))
 #' 
-#' #### with ties (use Breslow estimator instead of Efron to match prodlim)
+#' ## Breslow estimator instead of Efron to match prodlim
 #' fit.AE.ties <- CSC(Hist(time.round, event) ~ 1, ties = "breslow",
-#'                    data = as.data.frame(d)[c("time.round","event")])
-#' GS.AE.ties <- prodlim(Hist(time.round, event) ~ 1,
-#'                    data = as.data.frame(d)[c("time.round","event")])
+#'                    data = d[,.SD,.SDcols = c("time.round","event","X1")])
 #'
 #' ## product limit
-#' ePL.AE.ties <- predict(fit.AE.ties, newdata = d[1], times = GS.AE.ties$time,
+#' ePL.AE.ties <- predict(fit.AE.ties, newdata = d[1], times = Utimes,
 #'                        product.limit = TRUE, cause = 1)
-#' range(ePL.AE.ties$absRisk - GS.AE.ties$cuminc[[1]]) ## same
+#' as.data.table(ePL.AE.ties)
+#'
+#' ## same as prodlim
+#' GS.AE.ties <- prodlim(Hist(time.round, event) ~ 1, data = d)
+#' range(ePL.AE.ties$absRisk - GS.AE.ties$cuminc[[1]]) 
 #' 
 #' ###################################
 #' #### Stratified Aalen-Johansen ####
 #' ###################################
 #' 
-#' #### no ties
 #' fit.SAE <- CSC(Hist(time, event) ~ strata(X1), data = d)
-#' GS.SAE <- prodlim(Hist(time, event) ~ X1, data = d)
 #'
-#' ## product limit
+#' ## Aalen-Johansen product-limit estimator for the risk/CIF
+#' ePL.SAE <- predict(fit.SAE, se = TRUE) ## default is product.limit = TRUE
+#' as.data.table(ePL.SAE)
+#' plot(ePL.SAE, atRisk = TRUE)
+#' plot(ePL.SAE, alpha = 0.1, size.estimate = 1, atRisk = TRUE)
+#' 
+#' ## user-specific timepoints
+#' predict(fit.SAE, newdata = d[1], times = 1:10, cause = 1)
+#' 
+#' ## same as prodlim
+#' GS.SAE <- prodlim(Hist(time, event) ~ X1, data = d)
 #' index.strata1 <- GS.SAE$first.strata[1]:(GS.SAE$first.strata[2]-1)
 #' ePL.SAE <- predict(fit.SAE, newdata = d[1],
 #'                    times = GS.SAE$time[index.strata1],
 #'                    product.limit = TRUE, cause = 1)
-#' range(ePL.SAE$absRisk - GS.SAE$cuminc[[1]][index.strata1]) ## same
-#' 
-#' ## exponential approximation
-#' predict(fit.SAE, newdata = d[1:10], times = 1:10, product.limit = FALSE)
+#' range(ePL.SAE$absRisk - prodlim(Hist(time, event) ~ X1, data = d)$cuminc[[1]][index.strata1])
 #' 
 #' ############################
 #' #### Cause-specific Cox ####
 #' ############################
 #' 
 #' ## estimate a CSC model based on the coxph function
-#' CSC.fit <- CSC(Hist(time,event)~ X3+X8, data=d, method = "breslow")
+#' CSC.fit <- CSC(Hist(time,event)~ X3+X8, data=d)
 #'
+#' ## graphical display of the absolute risk for the reference level
+#' plot(predict(CSC.fit))
+#' 
 #' ## compute the absolute risk of cause 1, in the validation dataset
 #' ## at time 1:10
 #' CSC.risk <-  predict(CSC.fit, newdata=nd, times=1:10, cause=1)
@@ -146,6 +167,8 @@
 #' ## using the cph function instead of coxph
 #' CSC.cph <- CSC(Hist(time,event)~ X1+X2,data=d, method = "breslow", fitter = "cph")#' 
 #' predict(CSC.cph, newdata = d, cause = 2, times = ttt)
+#' ## NOTE: no graphical automatic display using plot(predict(CSC.cph))
+#' ##       as CSC.cph$model[[1]]$means does not respect the factor variables
 #' 
 #' ## landmark analysis
 #' T0 <- 1
@@ -177,97 +200,183 @@ predict.CauseSpecificCox <- function(object,
                                      ...){
 
 
-    ## ** deal with specific case
-    if(type == "survival" && object$surv.type=="survival"){
+    ## ** special case 1: predict survival with CSC cause+survival
+    if(type == "survival" && object$surv.type=="survival"){ 
         return(predictCox(object$models[["OverallSurvival"]], times = times, newdata = newdata, type = "survival",
                           keep.strata = keep.strata, keep.newdata = keep.newdata,
                           se = se, band = band, iid = iid, confint = confint, diag = diag,
                           product.limit = product.limit, average.iid = average.iid, store = store)
                )
     }
+
+    ## ** special case 2: baseline absolute risk 
+    if(missing(times) && missing(newdata)){
+
+        ## *** get all jump times
+        eTimes <- object$eventTimes
+        if (is.null(eTimes)) {
+            stop("object should contain an element \'eventTimes\' storing the jump times. \n")
+        }
+
+        ## *** type
+        type <- match.arg(type, c("absRisk","survival"))
+
+        ## *** prepare baseline dataset
+        ## extract time, status, event from object
+        newdata <- as.data.frame(matrix(as.vector(object$response), nrow = NROW(object$response), ncol = NCOL(object$response), dimnames = list(NULL,colnames(object$response))))
+        if(length(unique(newdata$event))==(length(object$causes)+1)){
+            level.censoring <- unique(newdata$event[newdata$status==0])
+            newdata$event <- factor(newdata$event, levels = c(level.censoring, setdiff(unique(sort(newdata$event)), level.censoring)), labels = c("Censoring",object$causes))
+        }else if(length(unique(newdata$event))==length(object$causes)){
+            newdata$event <- factor(newdata$event, labels = object$causes)
+        }
+        
+
+        ls.coxModelFrame <- lapply(object$models, coxModelFrame)
+        ls.infoVar <- mapply(iModel = object$models, iFrame = ls.coxModelFrame, FUN = function(iModel, iFrame){
+            coxVariableName(iModel, model.frame = iFrame)
+        }, SIMPLIFY = FALSE)
+
+        is.strata <- sapply(ls.infoVar, "[[","is.strata")
+        is.lp <- lengths(lapply(ls.infoVar, "[[","lpvars.original"))>0
+
+        if(any(is.strata)){
+            ## find unique strata variables
+            ls.stratavars <- lapply(ls.infoVar, "[[", "stratavars")
+            Ustratavars <- unique(unlist(ls.stratavars))
+
+            ## add strata variable
+            for(iM in which(is.strata)){ ## iM <- 1
+                iModelFrame <- stats::model.frame(object$models[[iM]])
+                iAdd <- setdiff(intersect(Ustratavars,names(iModelFrame)),names(newdata))
+                newdata <- cbind(newdata, iModelFrame[iAdd])
+                if(all(Ustratavars %in% names(newdata))){break}
+            }
+
+            ## restaure original name
+            ls.stratavars.original <- lapply(ls.infoVar, "[[", "stratavars.original")
+            Ustratavars.original <- unique(unlist(ls.stratavars.original)) ## original strata vars
+            names(newdata)[match(Ustratavars,names(newdata))] <- Ustratavars.original
+        }
+
+        if(any(is.lp)){ 
+
+            ## find covariates
+            ls.lpVars <- lapply(ls.infoVar, "[[", "lpvars.original")
+            UlpVars <- unique(unlist(ls.lpVars))
+
+            ## find reference level
+            ls.center <- lapply(object$models, coxCenter, as.factor = TRUE)
+            
+            ## add covariates relative to the linear predictor
+            for(iM in which(is.lp)){ ## iM <- 1
+                iAdd <- setdiff(intersect(UlpVars,names(ls.center[[iM]])),names(newdata))
+                newdata <- cbind(newdata,ls.center[[iM]][iAdd])
+                if(all(UlpVars %in% names(newdata))){break}
+            }
+            
+
+            if(any(UlpVars %in% names(newdata) == FALSE)){
+                stop("Cannot evaluate the baseline ",paste(type, collapse = "/")," in presence of categorical covariate(s) unless fitter=\"coxph\". \n",
+                     "(the Cox model is centered around a level that does not correspond to a plausible observation). \n")
+            }
+        }
+
+        if(any(is.strata)){
+            neworder <- order(interaction(lapply(ls.coxModelFrame, function(iDT){as.character(iDT$strata)})), newdata$time)
+        }else{
+            neworder <- order(newdata$time)
+        }
+        newdata <- newdata[neworder,,drop=FALSE]
+
+        ## *** predict 
+        out <- predict(object, times = newdata$time, cause = cause, newdata = newdata, diag = TRUE, se = se, iid = band, band = band,
+                       product.limit = product.limit, type = type, keep.times = keep.times, keep.newdata = FALSE, keep.strata = TRUE)
+
+        ## *** flatten matrix into vector
+        flatten.col <- intersect(names(out),paste0(type,c("",".se",".lower",".upper",".lowerBand",".upperBand")))        
+        out[flatten.col] <- lapply(flatten.col, function(iName){out[[iName]][,1]})
+
+        ## *** store meta information
+        out$baseline <- TRUE
+        out$diag <- FALSE        
+        if(keep.newdata){
+            out$newdata <- newdata
+            if(any(is.strata)){
+                out$newdata$strata <- out$strata
+                out$newdata$strata.num <- as.numeric(out$strata)
+            }            
+        }
+        if(!keep.strata){
+            out$strata <- NULL
+        }
+        if(any(is.lp)){
+            out$lp.var <- as.data.frame(newdata[1,UlpVars,drop=FALSE])
+        }
+
+        ## *** export
+        return(out)
+
+    }else if(missing(times)){
+        stop("Argument \'times\' must be specified. \n")
+    }
     
-    ## ** prepare
+    ## ** normalize user input
+    ## *** newdata
     if(missing(newdata)){
         newdata <- eval(object$call$data)
     }else{
         newdata <- data.table::as.data.table(newdata)
     }
+    new.n <- NROW(newdata)
 
-    if (missing(times)) {
-        times = object$times
-        if (is.null(times)) {
-            stop("times must be specified")
-        }
+    ## *** max.times 
+    if (is.null(max.time)) {
+        max.time <- max(object$response[,"time"])
     }
 
-    ## ** prepare    
-    n.times <- length(times)
-    fitter = object$fitter
-    fitter_is_list <- is.list(fitter)
-    any_phreg <- if (fitter_is_list) any(vapply(fitter, identical, logical(1), "phreg")) else identical(fitter, "phreg")
-    entry <- if (any_phreg) 0 else NULL
-    new.n <- NROW(newdata)
-    ## if(data.table::is.data.table(newdata)){
-    ## newdata <- data.table::copy(newdata)
-    ## }else{
-    ## newdata <- data.table::as.data.table(newdata)
-    ## }
-    
-    surv.type <- object$surv.type
+    ## *** prediction times
+    if(any(is.na(times))){
+        stop("NA values in argument \'times\' \n")
+    }
+    n.times <- length(times) ## number of times in the output
+    valid.times <- times[times<= max.time] ## prediction times before last observation
+
+    ## *** jump times
+    eTimes <- object$eventTimes
+    if (is.null(eTimes)) {
+        stop("object should contain an element \'eventTimes\' storing the jump times. \n")
+    }
+    if(length(valid.times) == 0 || all(eTimes > max(valid.times))){
+        eventTimes <- eTimes[1] ## at least the first event
+    }else {
+        eventTimes <- eTimes[eTimes <= max(times)] ## jump times before the last prediction time (that is before the last jump)
+    }
+    nEventTimes <- length(eventTimes) ## number of jump times
+
+    ## *** cause
+    causes <- object$causes
     if (missing(cause)) {
         cause <- object$theCause
+    }else{
+        if (length(cause) > 1){
+            stop(paste0("Length of argument cause is longer than 1. Can only predict a single cause. The object contains the following causes: ", 
+                        paste(cause, collapse = ", "), sep = ""))
+        }
+        if (any(match(as.character(cause), causes, nomatch = 0)==0L))
+            stop(paste0("Cannot find all requested cause(s) ...\n\n", 
+                        "Requested cause(s): ", paste0(cause, collapse = ", "), 
+                        "\n Available causes: ", paste(causes, collapse = ", "), 
+                        "\n"))
     }
-    if (length(cause) > 1){
-        stop(paste0("Length of argument cause is longer than 1. Can only predict a single cause. The object contains the following causes: ", 
-                    paste(cause, collapse = ", "), sep = ""))
-    }
-	
-    ## causes
-    # NOTE: cannot use only eventtimes of cause 1 otherwise wrong estimation of the survival in the absolute risk
-    causes <- object$causes
     index.cause <- which(causes == cause)
-    name.model <- names(object$models)
-    
-    ## event times
-    eTimes <- object$eventTimes
 
-    ## ** check
-    ## *** cause
-    if (any(match(as.character(cause), causes, nomatch = 0)==0L))
-        stop(paste0("Cannot find all requested cause(s) ...\n\n", 
-                    "Requested cause(s): ", paste0(cause, collapse = ", "), 
-                    "\n Available causes: ", paste(causes, collapse = ", "), 
-                    "\n"))
+    surv.type <- object$surv.type
     if (surv.type == "survival") {
         if (object$theCause != cause) 
             stop("Object can be used to predict cause ", object$theCause, 
                  " but not ", cause, ".\nNote: the cause can be specified in CSC(...,cause=).")
     }
-
-    ## *** times and max.times
-    if(any(is.na(times))){
-        stop("NA values in argument \'times\' \n")
-    }
-    ## relevant event times to use
-    if (is.null(max.time)) {
-        max.time <- max(object$response[,"time"])
-    }
-    valid.times <- times[times<= max.time] ## prediction times before the event
-    if(length(valid.times) == 0){
-        if (is.null(eTimes)) {
-            stop("eventTimes was removed from model, but no valid times")
-        }
-        eventTimes <- eTimes[1] ## at least the first event
-    }else{
-        eventTimes <- eTimes[eTimes <= max(valid.times)] ## jump times before the last prediction time (that is before the last jump)
-        if(length(eventTimes) == 0){eventTimes <- eTimes[1]} # at least the first event
-
-    }
-    if (is.null(eventTimes)) {
-        stop("eventTimes was removed from model - cannot predict")
-    }
-    eventTimes <- eTimes[eTimes <= max(times)] ## jump times before the last prediction time (that is before the last jump)
-    if(length(eventTimes) == 0){eventTimes <- eTimes[1]} # at least the first event
     
     ## *** landmark
     if(length(landmark)!=1){
@@ -357,16 +466,16 @@ predict.CauseSpecificCox <- function(object,
         oorder.times <- outCompress$oorder.times
         nTimes <- outCompress$nTimes
         average.iid <- outCompress$average.iid
+        new.n <- NROW(newdata) ## OVERWRITE with compressed dataset
     }
 
     ## ** extract baseline hazard, linear predictor and strata from Cox models
-    new.n <- NROW(newdata)
-    nEventTimes <- length(eventTimes)
+    name.model <- names(object$models)
     nCause <- length(causes)
     if(object$surv.type=="survival"){
         nModel <- 2
     }else{
-        nModel <- length(causes)
+        nModel <- nCause
     }
     ls.hazard <- vector(mode = "list", length = nModel)
     ls.cumhazard <- vector(mode = "list", length = nModel)
@@ -378,7 +487,7 @@ predict.CauseSpecificCox <- function(object,
     if(length(unlist(coef(object)))==0){
         ## if there is not covariates (only strata) then set the last eventtime to \infty when the last observation is an event
         ls.lastEventTime <- lapply(object$models, function(iM){ ## iM <- object$models[[1]]
-            iTempo <- predictCox(iM, times = 0, keep.infoVar = TRUE)
+            iTempo <- predictCox(iM, times = 0, keep.infoVar = TRUE, keep.newdata = FALSE)
             return(setNames(iTempo$lastEventTime, iTempo$infoVar$strata.levels))
         })
         if(length(unique(lapply(ls.lastEventTime,names)))<=1){
@@ -393,17 +502,18 @@ predict.CauseSpecificCox <- function(object,
                                centered = FALSE,
                                times = eventTimes,
                                newdata = NULL,
-                               type = c("hazard","cumhazard"), 
+                               type = c("hazard","cumhazard"),
+                               se = FALSE,
                                keep.strata = TRUE,
                                keep.times = TRUE,
-                               se = FALSE,
-                               keep.infoVar = TRUE)
+                               keep.infoVar = TRUE,
+                               keep.newdata = FALSE)
         ls.infoVar[[iterC]] <- baseline$infoVar
 
         ## baseline hazard from the Cox model
         ls.cumhazard[[iterC]] <- matrix(baseline$cumhazard, byrow = FALSE, nrow = nEventTimes)
         ls.hazard[[iterC]] <- matrix(baseline$hazard, byrow = FALSE, nrow = nEventTimes)
-          
+
         ## linear predictor for the new observations
         M.eXb[,iterC] <- exp(coxLP(object$models[[iterC]], data = newdata, center = FALSE))
 
@@ -421,12 +531,21 @@ predict.CauseSpecificCox <- function(object,
 
     ## ** compute CIF (aka absolute risk) or event-free survival
     vec.etimes.max <- apply(M.etimes.max,1,max) ## take the max because if not censored for one cause and last event equal to 1 then we have the full curve
+    
     if(type == "absRisk"){
+        if(!is.null(outCompress)){
+            times2 <- times.sorted
+        }else if(diag){
+            times2 <- times
+        }else{
+            times2 <- sort(times)            
+        }
+
         outCpp <- predictCIF_cpp(hazard = ls.hazard, 
                                  cumhazard = ls.cumhazard, 
                                  eXb = M.eXb, 
                                  strata = M.strata.num,
-                                 newtimes = if(diag){times}else{sort(times)}, 
+                                 newtimes = times2, 
                                  etimes = eventTimes, 
                                  etimeMax = vec.etimes.max, 
                                  t0 = landmark,
@@ -439,8 +558,9 @@ predict.CauseSpecificCox <- function(object,
                                  productLimit = product.limit>0,
                                  diag = diag,
                                  exportSurv = (se || band || iid || average.iid))
-    }else if(type == "survival" && object$surv.type=="hazard"){
-        
+
+    }else if(type == "survival" && object$surv.type=="hazard"){        
+
         if(!is.null(outCompress)){
             times2 <- times.sorted
         }else{
@@ -502,6 +622,13 @@ predict.CauseSpecificCox <- function(object,
         }else{  ## usual computation of the uncertainty even when CIF>1
             check.cif <- 0*outCpp$cif
         }
+        if(!is.null(outCompress)){
+            times3 <- times.sorted
+        }else if(diag){
+            times3 <- times
+        }else{
+            times3 <- Utimes
+        }
         out.seCSC <- calcSeCSC(object,
                                cif = check.cif,
                                hazard = ls.hazard,
@@ -512,7 +639,7 @@ predict.CauseSpecificCox <- function(object,
                                eXb = M.eXb,
                                new.LPdata = new.LPdata,
                                new.strata = M.strata.num,                               
-                               times = if(diag){times}else{Utimes},
+                               times = times3,
                                ls.infoVar = ls.infoVar,
                                new.n = new.n,
                                cause = index.cause,
@@ -572,7 +699,7 @@ predict.CauseSpecificCox <- function(object,
         out$se <- se
         out$keep.times <- keep.times
         out$band <- band
-    
+        
         class(out) <- "predictCSC"
     }
 
@@ -640,6 +767,8 @@ predict.CauseSpecificCox <- function(object,
                     "Possible cause: incorrect extrapolation, i.e., time and/or covariates used for the prediction differ from those used to fit the Cox models.\n")
         }
     }
+    out$cause <- cause
+    out$baseline <- FALSE
     return(out)
 }
 

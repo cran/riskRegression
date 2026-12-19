@@ -20,11 +20,12 @@ getComparisons <- function(dt,NF,N,alpha,dolist=NF:1,se.fit){
     x=model=IF=NULL
     if (length(dolist)>0){
         Qnorm <- qnorm(1 - alpha/2)
+        theta <- dt[,list(x=x[1]),by=model]
         data.table::rbindlist(lapply(dolist,function(g){
-            theta <- dt[,list(x=x[1]),by=model]
             delta <- theta[model%in%g[-1]][["x"]]-theta[model==g[1]][["x"]]
             if (!is.null(dt$IF)){
-                se.delta <- dt[model%in%g[-1],list(se=sd(dt[model==g[1]][["IF"]]-IF)/sqrt(N)),by=model][["se"]]
+                reference.IF <- dt[model==g[1]][["IF"]]
+                se.delta <- dt[model%in%g[-1],list(se=sd(reference.IF-IF)/sqrt(N)),by=model][["se"]]
                 p <-2*pnorm(abs(delta)/se.delta,lower.tail=FALSE)
             }else{
                 p <- NA

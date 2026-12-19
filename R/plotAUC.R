@@ -3,9 +3,9 @@
 ## author: Thomas Alexander Gerds
 ## created: Jun 23 2016 (09:19) 
 ## Version: 
-## last-updated: feb  6 2026 (13:07) 
+## last-updated: dec  3 2026 (10:17) 
 ##           By: Thomas Alexander Gerds
-##     Update #: 93
+##     Update #: 94
 #----------------------------------------------------------------------
 ##
 ### Commentary:
@@ -78,7 +78,7 @@ plotAUC <- function(x,
     pframe <- switch(which,"score"={copy(x$AUC$score)},"contrasts"={copy(x$AUC$contrasts)},{stop("argument 'which' has to be either 'score' for AUC or 'contrasts' for differences in AUC.")})
     if (length(pframe$times)<2) stop(paste("Need at least two time points for plotting time-dependent AUC. Object has only ",length(pframe$times),"times"))
     if (!missing(models)) {
-        if (any(!(models %in% unique(pframe$models))))
+        if (any(!(models %in% unique(pframe$model))))
             stop(paste0("Fitted object does not contain models named: ",paste0(models,collapse = ", "),
                         "\nAvailable models are named: ",paste0(unique(pframe$models),collapse = ", ")))
         pframe <- pframe[model %in% models]

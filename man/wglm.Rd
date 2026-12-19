@@ -23,7 +23,7 @@ wglm(
 
 \item{times}{[numeric vector] time points at which to model the probability of experiencing an event.}
 
-\item{data}{[data.frame] dataset containing the time at which the event occured, the type of event, and regressors used to fit the censoring and logistic models.}
+\item{data}{[data.frame] dataset containing the time at which the event occurred, the type of event, and regressors used to fit the censoring and logistic models.}
 
 \item{formula.censor}{[formula] an optional formula indicating on its right hand side the covariates for the censoring model.}
 
@@ -77,7 +77,7 @@ model.tables(e.wglm)
 
 summary(ate(e.wglm, data = dFull, times = tau, treatment = "X1", verbose = FALSE))
 #### right-censoring ####
-## no covariante in the censoring model (independent censoring)
+## no covariate in the censoring model (independent censoring)
 eC.wglm <- wglm(Surv(time,event) ~ X1,
                times = tau, data = dSurv, product.limit = TRUE)
 summary(eC.wglm)

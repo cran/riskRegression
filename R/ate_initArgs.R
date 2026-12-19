@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: May 14 2025 (08:49) 
 ## Version: 
-## Last-Updated: maj 27 2025 (10:43) 
+## Last-Updated: apr 22 2026 (11:21) 
 ##           By: Brice Ozenne
-##     Update #: 5
+##     Update #: 33
 #----------------------------------------------------------------------
 ## 
 ### Commentary: 
@@ -33,7 +33,12 @@ ate_initArgs <- function(object.event,
     ## handler
     handler <- match.arg(handler, c("foreach","mclapply","snow","multicore"))
     ## data.index
-    if(is.null(data.index)){data.index <- 1:NROW(mydata)}
+    if(is.null(data.index)){
+        data.index <- 1:NROW(mydata)
+        attr(data.index,"original") <- FALSE
+    }else{
+        attr(data.index,"original") <- TRUE
+    }
 
     ## ** fit a regression model when the user specifies a formula
     ## Event
@@ -75,7 +80,7 @@ ate_initArgs <- function(object.event,
     }else if(inherits(object.treatment,"formula")){
         model.treatment <- do.call(stats::glm, args = list(formula = object.treatment, data = mydata, family = stats::binomial(link = "logit")))        
         formula.treatment <- object.treatment
-    }else if(inherits(object.treatment,"glm") || inherits(object.treatment,"nnet")){
+    }else if(inherits(object.treatment,"glm") || inherits(object.treatment,"nnet") || inherits(object.treatment,"IPWbox")){
         formula.treatment <- stats::formula(object.treatment)
         model.treatment <- object.treatment
     }else if(is.character(object.treatment)){
@@ -148,7 +153,7 @@ ate_initArgs <- function(object.event,
     }else{ ## G-formula or IPTW (no censoring)
         censorVar.status <- NA
         censorVar.time <- NA
-                
+        
         if(inherits(model.event,"CauseSpecificCox")){
             test.censor <- model.event$response[,"status"] == 0        
             n.censor <- sapply(times, function(t){sum(test.censor * (model.event$response[,"time"] < t))})
@@ -297,16 +302,23 @@ ate_initArgs <- function(object.event,
     }else{
         estimator <- toupper(estimator)
 
-        ## should montonicity constraint be enforced on estimators based on IPW
-        mestimator <- estimator
-        estimator <- gsub("MONOTONE","",estimator)
-        
-        index.westimator <- which(estimator %in% c("IPTW","IPTW,IPCW","AIPTW","AIPTW,AIPCW"))
-        if(length(index.westimator)>0){
-            test.monotone <- unique(grepl(pattern = "MONOTONE",mestimator[index.westimator]))
-        }else{
+        if(length(estimator)==1 && estimator == "ALL"){
+            estimator <- c("GFORMULA","IPTW","AIPTW")
             test.monotone <- FALSE
+        }else if(length(estimator)==1 && trimws(gsub("MONOTONE","",estimator), which = "both") == "ALL"){
+            estimator <- c("GFORMULA","IPTW","AIPTW")
+            test.monotone <- TRUE
+        }else{            
+            mestimator <- estimator
+            estimator <- trimws(gsub("MONOTONE","",estimator), which = "both")
+            index.westimator <- which(estimator %in% c("IPTW","IPTW,IPCW","AIPTW","AIPTW,AIPCW"))
+            if(length(index.westimator)>0){ ## should montonicity constraint be enforced on estimators based on IPW
+                test.monotone <- any(grepl(pattern = "MONOTONE",mestimator[index.westimator]))
+            }else{
+                test.monotone <- FALSE
+            }
         }
+
         if(any(estimator == "IPTW") && any(n.censor>0)){
             estimator[estimator == "IPTW"] <- "IPTW,IPCW"
         }
@@ -393,6 +405,7 @@ ate_initArgs <- function(object.event,
                )
 
     ## ** store
+    store.weights <- FALSE
     store.data <- NULL
     store.iid <- "full"
     store.size.split <- NULL
@@ -401,9 +414,9 @@ ate_initArgs <- function(object.event,
             stop("Argument \'store\' should contain at most two elements. \n",
                  "For instance store = c(data = \"full\", iid = \"full\") or store = c(data = \"minimal\", iid = \"minimal\").\n")
         }
-        if(is.null(names(store)) || any(names(store) %in% c("data","iid", "size.split") == FALSE)){
-            stop("Incorrect names for argument \'store\': should be \"data\", \"iid\", \"size.split\". \n",
-                 "For instance store = c(data = \"full\", iid = \"full\") or store = c(data = \"minimal\", iid = \"minimal\").\n")
+        if(is.null(names(store)) || any(names(store) %in% c("data","iid", "size.split","weights") == FALSE)){
+            stop("Incorrect names for argument \'store\': should be \"data\", \"iid\", \"size.split\", \"weights\". \n",
+                 "For instance store = c(weights = TRUE, size.split = NULL) or store = c(data = \"minimal\", iid = \"minimal\").\n")
         }
         if("data" %in% names(store) && !is.null(store[["data"]])){
             if(store[["data"]] %in% c("minimal","full") == FALSE){
@@ -419,15 +432,20 @@ ate_initArgs <- function(object.event,
             }
             store.iid <- store[["iid"]]
         }
-        if("size.split" %in% names(store)){
+        if("size.split" %in% names(store) && !is.null(store$size.split)){
             if(!is.numeric(store[["size.split"]]) || store[["size.split"]] < 0 || (store[["size.split"]] %% 1>0)){
                 stop("Element \"size.split\" in argument \'store\' should be a positive integer.\n")
             }
             store.size.split <- store[["size.split"]]
         }
-        
+        if("weights" %in% names(store)){
+            if(length(store[["weights"]])!=1 || (!is.logical(store[["weights"]]) && store[["weights"]] %in% 0:1 == FALSE)){
+                stop("Element \"weights\" in argument \'store\' should be TRUE or FALSE.\n")
+            }
+            store.weights <- store[["weights"]]
+        }
     }
-    store <- list(data = store.data, iid = store.iid, size.split = store.size.split)
+    store <- list(data = store.data, iid = store.iid, size.split = store.size.split, weights = store.weights)
 
     ## ** output
     return(list(object.event = model.event,
